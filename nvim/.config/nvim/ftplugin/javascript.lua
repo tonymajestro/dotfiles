@@ -1,2 +1,2 @@
-vim.o.sw = 2
-vim.o.ts = 2
+vim.bo.shiftwidth = 2
+vim.bo.tabstop = 2
