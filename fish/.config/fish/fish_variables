@@ -8,3 +8,4 @@ SETUVAR --export LS_COLORS:\x2a\x7e\x3d0\x3b38\x3b2\x3b91\x3b96\x3b120\x3abd\x3d
 SETUVAR --export MANPAGER:nvim\x20\x2bMan\x21
 SETUVAR __fish_initialized:4300
 SETUVAR fish_cursor_default:block
+SETUVAR fish_user_paths:/Applications/Ghostty\x2eapp/Contents/MacOS
