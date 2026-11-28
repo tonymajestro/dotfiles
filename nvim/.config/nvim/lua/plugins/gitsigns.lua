@@ -2,5 +2,7 @@
 return {
   "lewis6991/gitsigns.nvim",
   event = { "BufReadPre", "BufNewFile" },
-  opts = {},
+  opts = {
+    linehl = true, -- also tint the background of added/changed lines (colors in colors.lua)
+  },
 }

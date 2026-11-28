@@ -29,6 +29,55 @@ return {
         },
       },
       sources = {
+        git_diff = {
+          -- jump to the hunk's first changed line rather than the context lines above it
+          transform = function(item)
+            -- this also runs on the raw `git diff` output lines; only finished hunk items have pos + diff
+            if not (item.pos and item.diff) then
+              return
+            end
+            local offset, in_hunk = 0, false
+            for _, l in ipairs(vim.split(item.diff or "", "\n", { plain = true })) do
+              if in_hunk then
+                if l == "" or l:sub(1, 1) == " " then
+                  offset = offset + 1
+                else
+                  break
+                end
+              elseif l:find("^@@") then
+                in_hunk = true
+              end
+            end
+            item.pos = { item.pos[1] + offset, 0 }
+          end,
+        },
+        git_status = {
+          -- open the file at its first changed line, i.e. the first hunk the diff preview shows
+          confirm = function(picker, item)
+            picker:close()
+            if not item then
+              return
+            end
+            local line = 1
+            -- mirror snacks' preview: new/untracked files preview the whole file, staged files show --cached
+            if not item.status:find("^[A?]") then
+              local cmd = { "git", "--no-pager", "diff", "--no-color", "--no-ext-diff", "-U0" }
+              if item.status:find("[UAD][UAD]") then
+                table.insert(cmd, "--cc")
+              elseif item.status:sub(1, 1) ~= " " then
+                table.insert(cmd, "--cached")
+              end
+              vim.list_extend(cmd, { "--", item.file })
+              local diff = vim.system(cmd, { cwd = item.cwd, text = true }):wait().stdout or ""
+              -- hunk header: @@ -old,len +new,len @@ (@@@ for combined diffs); take the first "+new"
+              local first = diff:match("\n@@@? [^\n]-%+(%d+)")
+              line = math.max(tonumber(first) or 1, 1)
+            end
+            vim.cmd.edit(vim.fn.fnameescape(vim.fs.joinpath(item.cwd, item.file)))
+            pcall(vim.api.nvim_win_set_cursor, 0, { line, 0 })
+            vim.cmd("normal! zz")
+          end,
+        },
         explorer = {
           auto_close = true,
           follow_file = true,
@@ -138,6 +187,7 @@ return {
     { "<leader>sk", function() Snacks.picker.keymaps() end,             desc = "Keymaps" },
     { "<leader>sr", function() require("snacks.picker").resume() end,   desc = "Resume snacks picker" },
     { "<leader>fg", function() Snacks.picker.git_status() end,          desc = "Git Status (changed files)" },
+    { "<leader>fd", function() Snacks.picker.git_diff() end,            desc = "Git Diff (individual changes)" },
     { "<leader>ff", function() Snacks.picker.files() end,               desc = "Find Files (cwd)", },
     { "<leader>.",  function() Snacks.scratch() end,                    desc = "Toggle Scratch Buffer" },
     {
