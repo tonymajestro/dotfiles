@@ -196,14 +196,6 @@ return {
     { "<leader>gf", function() Snacks.picker.git_log_file() end,        desc = "Git Log (current file)" },
     { "<leader>gL", function() Snacks.picker.git_log_line() end,        desc = "Git Log (current line)" },
     { "<leader>gc", function() Snacks.picker.git_branches() end,        desc = "Git Branches (checkout)" },
-    {
-      "<leader>gb",
-      function()
-        -- blame_line runs through Snacks.terminal, so undo our terminal settings (current window, gutter, title)
-        Snacks.git.blame_line({ win = { position = "float", wo = { winbar = "", signcolumn = "no" } } })
-      end,
-      desc = "Git Blame (recent commits for line)",
-    },
     { "<leader>ff", function() Snacks.picker.files() end,               desc = "Find Files (cwd)", },
     { "<leader>.",  function() Snacks.scratch() end,                    desc = "Toggle Scratch Buffer" },
     {
