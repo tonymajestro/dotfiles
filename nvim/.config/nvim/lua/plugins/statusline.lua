@@ -5,7 +5,7 @@ return {
     options = {
       section_separators = '',
       component_separators = '',
-      theme = "catppuccin",
+      theme = "catppuccin-nvim",
       globalstatus = vim.o.laststatus == 2,
     },
     sections = {
