@@ -21,6 +21,10 @@ return {
     },
     picker = {
       enabled = true,
+      layouts = {
+        default = { layout = { width = 0.9, height = 0.9 } },
+        vertical = { layout = { width = 0.9, height = 0.9 } },
+      },
       win = {
         input = {
           keys = {
@@ -186,8 +190,20 @@ return {
     { "<leader>ss", function() Snacks.picker.lsp_symbols() end,         desc = "LSP Symbols", },
     { "<leader>sk", function() Snacks.picker.keymaps() end,             desc = "Keymaps" },
     { "<leader>sr", function() require("snacks.picker").resume() end,   desc = "Resume snacks picker" },
-    { "<leader>fg", function() Snacks.picker.git_status() end,          desc = "Git Status (changed files)" },
-    { "<leader>fd", function() Snacks.picker.git_diff() end,            desc = "Git Diff (individual changes)" },
+    { "<leader>gs", function() Snacks.picker.git_status() end,          desc = "Git Status (changed files)" },
+    { "<leader>gd", function() Snacks.picker.git_diff() end,            desc = "Git Diff (individual changes)" },
+    { "<leader>gl", function() Snacks.picker.git_log() end,             desc = "Git Log (all commits)" },
+    { "<leader>gf", function() Snacks.picker.git_log_file() end,        desc = "Git Log (current file)" },
+    { "<leader>gL", function() Snacks.picker.git_log_line() end,        desc = "Git Log (current line)" },
+    { "<leader>gc", function() Snacks.picker.git_branches() end,        desc = "Git Branches (checkout)" },
+    {
+      "<leader>gb",
+      function()
+        -- blame_line runs through Snacks.terminal, so undo our terminal settings (current window, gutter, title)
+        Snacks.git.blame_line({ win = { position = "float", wo = { winbar = "", signcolumn = "no" } } })
+      end,
+      desc = "Git Blame (recent commits for line)",
+    },
     { "<leader>ff", function() Snacks.picker.files() end,               desc = "Find Files (cwd)", },
     { "<leader>.",  function() Snacks.scratch() end,                    desc = "Toggle Scratch Buffer" },
     {

@@ -72,6 +72,9 @@ vim.api.nvim_create_autocmd("FileType", {
 vim.api.nvim_create_autocmd("TermOpen", {
   group = vim.api.nvim_create_augroup("terminal_gutter", { clear = true }),
   callback = function()
-    vim.wo[0][0].signcolumn = "yes"
+    -- skip floating terminals (e.g. the <leader>gb blame popup)
+    if vim.api.nvim_win_get_config(0).relative == "" then
+      vim.wo[0][0].signcolumn = "yes"
+    end
   end,
 })
