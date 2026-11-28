@@ -32,3 +32,4 @@ keybind = ctrl+space>d=close_tab
 
 # dev config
 config-file = ?config.dev
+keybind = shift+enter=text:\x1b\r

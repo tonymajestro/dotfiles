@@ -1,0 +1,34 @@
+shell-integration = fish
+shell-integration-features = no-cursor,sudo,title,ssh-env,ssh-terminfo
+
+theme = dark:catppuccin-macchiato.conf,light:catppuccin-latte.conf
+
+copy-on-select = clipboard
+
+font-size = 14
+window-padding-x = 6
+
+# disable ligatures
+font-feature = -calt
+font-feature = -liga 
+font-feature = -dlig
+
+# keybindings
+keybind = ctrl+space>n=new_tab
+keybind = ctrl+space>m=toggle_split_zoom
+keybind = ctrl+l=next_tab
+keybind = ctrl+h=previous_tab
+keybind = ctrl+space>l=new_split:right
+keybind = ctrl+space>h=new_split:left
+keybind = ctrl+space>j=new_split:down
+keybind = ctrl+space>k=new_split:up
+keybind = alt+l=goto_split:right
+keybind = alt+h=goto_split:left
+keybind = ctrl+shift+l=goto_split:right
+keybind = ctrl+shift+h=goto_split:left
+keybind = ctrl+shift+j=goto_split:bottom
+keybind = ctrl+shift+k=goto_split:top
+keybind = ctrl+space>d=close_tab
+
+# dev config
+config-file = ?config.dev
