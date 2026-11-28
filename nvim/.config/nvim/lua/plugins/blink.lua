@@ -7,7 +7,7 @@ return {
       nerd_font_variant = 'mono'
     },
     sources = {
-      default = { "lsp", "path", "snippets", "buffer" },
+      default = { "lsp", "path", "buffer" },
     },
     cmdline = { enabled = false },
     completion = {
