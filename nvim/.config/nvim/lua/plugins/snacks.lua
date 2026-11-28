@@ -88,7 +88,19 @@ return {
         },
       },
     },
-    terminal = { enabled = true },
+    terminal = {
+      enabled = true,
+      win = {
+        position = "current", -- open in the current window instead of a split
+        wo = {
+          signcolumn = "yes", -- left gutter when re-showing; first open is handled by the TermOpen autocmd
+          winbar = "  %{get(b:, 'term_title', '')}", -- terminal title, indented to line up with the 2-column gutter
+          -- snacks' default winhighlight, plus a darker gutter (TermGutter is defined in colors.lua)
+          winhighlight = "Normal:SnacksNormal,NormalNC:SnacksNormalNC,WinBar:SnacksWinBar,WinBarNC:SnacksWinBarNC,"
+            .. "FloatTitle:SnacksTitle,FloatFooter:SnacksFooter,WinSeparator:SnacksWinSeparator,SignColumn:TermGutter",
+        },
+      },
+    },
     scratch = { enabled = true },
   },
   keys = {
@@ -125,10 +137,27 @@ return {
     { "<leader>ss", function() Snacks.picker.lsp_symbols() end,         desc = "LSP Symbols", },
     { "<leader>sk", function() Snacks.picker.keymaps() end,             desc = "Keymaps" },
     { "<leader>sr", function() require("snacks.picker").resume() end,   desc = "Resume snacks picker" },
+    { "<leader>fg", function() Snacks.picker.git_status() end,          desc = "Git Status (changed files)" },
     { "<leader>ff", function() Snacks.picker.files() end,               desc = "Find Files (cwd)", },
     { "<leader>.",  function() Snacks.scratch() end,                    desc = "Toggle Scratch Buffer" },
-    { "<C-/>",      function() Snacks.terminal.toggle() end,            desc = "Toggle Scratch Terminal", mode = { "n", "t" } },
-    { "<C-/>",      function() Snacks.terminal.toggle() end,            desc = "Toggle Scratch Terminal" },
+    {
+      "<C-/>",
+      function()
+        -- the terminal replaces the current buffer, so "toggling off" means going back to the previous one
+        if vim.bo.buftype == "terminal" then
+          local alt = vim.fn.bufnr("#")
+          if alt > 0 and vim.fn.buflisted(alt) == 1 then
+            vim.cmd.buffer(alt)
+          else
+            vim.cmd.bprevious()
+          end
+        else
+          Snacks.terminal.toggle()
+        end
+      end,
+      desc = "Toggle Terminal",
+      mode = { "n", "t" },
+    },
     { "gd",         function() Snacks.picker.lsp_definitions() end,     desc = "Goto Definition" },
     { "gD",         function() Snacks.picker.lsp_declarations() end,    desc = "Goto Declaration" },
     { "gI",         function() Snacks.picker.lsp_implementations() end, desc = "Goto Implementation" },

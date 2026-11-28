@@ -66,3 +66,12 @@ vim.api.nvim_create_autocmd("FileType", {
     vim.keymap.set("n", "<CR>", "<CR>:cclose<CR>", { buffer = true })
   end,
 })
+
+-- left gutter in terminals so output doesn't touch the window edge
+-- (runs after Nvim's default TermOpen handler, which sets signcolumn=no)
+vim.api.nvim_create_autocmd("TermOpen", {
+  group = vim.api.nvim_create_augroup("terminal_gutter", { clear = true }),
+  callback = function()
+    vim.wo[0][0].signcolumn = "yes"
+  end,
+})

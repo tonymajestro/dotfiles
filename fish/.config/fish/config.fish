@@ -1,4 +1,5 @@
 if status is-interactive
+    set -g fish_greeting # no welcome message
     if test (uname) = Darwin
         set -x PATH /opt/homebrew/bin $PATH
     end
