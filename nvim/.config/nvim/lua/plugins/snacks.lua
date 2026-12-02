@@ -31,6 +31,8 @@ return {
     },
     picker = {
       enabled = true,
+      -- moving past the first or last item stays put instead of wrapping around to the other end
+      layout = { cycle = false },
       -- the default picker layouts open full screen. pickers with their own layout are unaffected:
       -- <leader><space> passes a custom one, <leader>/ (lines) uses ivy, the explorer uses sidebar
       layouts = {
