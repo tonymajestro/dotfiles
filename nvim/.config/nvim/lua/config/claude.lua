@@ -2,9 +2,12 @@ local terminal = require("config.terminal")
 
 local M = {}
 
+-- continue the most recent conversation in this directory; start a new one if there is none to continue
+local CMD = "claude --continue || claude"
+
 -- toggle the Claude Code terminal
 function M.toggle()
-  terminal.toggle("claude")
+  terminal.toggle(CMD)
 end
 
 -- run fn once the terminal's output has settled, so keys sent to a just-started program aren't lost
@@ -37,12 +40,12 @@ function M.send_selection()
   end
   vim.cmd.normal({ "\27", bang = true }) -- leave visual mode
   if file == "" or vim.bo.buftype ~= "" then
-    terminal.toggle("claude") -- nothing to reference: just open Claude Code
+    terminal.toggle(CMD) -- nothing to reference: just open Claude Code
     return
   end
 
   local ref = ("@%s#L%d%s "):format(vim.fn.fnamemodify(file, ":."), from, to > from and ("-" .. to) or "")
-  local term, created = terminal.toggle("claude")
+  local term, created = terminal.toggle(CMD)
   if not term then
     return
   end
