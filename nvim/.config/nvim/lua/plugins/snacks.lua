@@ -1,3 +1,5 @@
+-- Terminal toggling lives in config/terminal.lua, Claude Code helpers in config/claude.lua.
+
 return {
   "folke/snacks.nvim",
   dependencies = "nvim-tree/nvim-web-devicons",
@@ -199,46 +201,9 @@ return {
     { "<leader>gc", function() Snacks.picker.git_branches() end,        desc = "Git Branches (checkout)" },
     { "<leader>ff", function() Snacks.picker.files() end,               desc = "Find Files (cwd)", },
     { "<leader>.",  function() Snacks.scratch() end,                    desc = "Toggle Scratch Buffer" },
-    {
-      "<C-/>",
-      function()
-        -- the terminal replaces the current buffer, so "toggling off" means going back to the previous one,
-        -- with the cursor and scroll position saved when the terminal was opened
-        if vim.bo.buftype == "terminal" then
-          -- detach the snacks terminal from this window first, the way Snacks.win:hide() does but without closing
-          -- the window. otherwise snacks' fixbuf sees another buffer opening in "its" window, closes the window
-          -- and reopens the file in a new one, which loses the cursor position
-          local buf = vim.api.nvim_get_current_buf()
-          for _, term in ipairs(Snacks.terminal.list()) do
-            if term.buf == buf and term.win == vim.api.nvim_get_current_win() then
-              if term.augroup then
-                pcall(vim.api.nvim_del_augroup_by_id, term.augroup)
-                term.augroup = nil
-              end
-              term.win = nil
-              term.closed = true
-            end
-          end
-          local ret = vim.w.term_return
-          if ret and vim.api.nvim_buf_is_valid(ret.buf) then
-            vim.cmd.buffer(ret.buf)
-            vim.fn.winrestview(ret.view)
-          else
-            local alt = vim.fn.bufnr("#")
-            if alt > 0 and vim.fn.buflisted(alt) == 1 then
-              vim.cmd.buffer(alt)
-            else
-              vim.cmd.bprevious()
-            end
-          end
-        else
-          vim.w.term_return = { buf = vim.api.nvim_get_current_buf(), view = vim.fn.winsaveview() }
-          Snacks.terminal.toggle()
-        end
-      end,
-      desc = "Toggle Terminal",
-      mode = { "n", "t" },
-    },
+    { "<C-/>",      function() require("config.terminal").toggle() end,     desc = "Toggle Terminal",                 mode = { "n", "t" } },
+    { "<C-.>",      function() require("config.claude").toggle() end,       desc = "Toggle Claude Code",              mode = { "n", "t" } },
+    { "<C-.>",      function() require("config.claude").send_selection() end, desc = "Ask Claude Code about selection", mode = "x" },
     { "gd",         function() Snacks.picker.lsp_definitions() end,     desc = "Goto Definition" },
     { "gD",         function() Snacks.picker.lsp_declarations() end,    desc = "Goto Declaration" },
     { "gI",         function() Snacks.picker.lsp_implementations() end, desc = "Goto Implementation" },
