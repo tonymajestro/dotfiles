@@ -2,6 +2,14 @@
 
 -- layout for the git pickers (<leader>g...): the "git" layout defined below, or snacks' vertical
 -- layout on narrow screens, the same switch snacks makes for its default layout
+-- git root of the current buffer's file (or of the cwd for buffers without one), so the git pickers
+-- work when Neovim was started outside the repo, e.g. in a Brazil workspace's src/ directory
+local function git_root()
+  local name = vim.api.nvim_buf_get_name(0):gsub("^oil://", "") -- oil buffers: oil:///path/to/dir/
+  local path = name ~= "" and vim.uv.fs_stat(name) and name or vim.uv.cwd()
+  return Snacks.git.get_root(path) or vim.uv.cwd()
+end
+
 local git_layout = {
   preset = function()
     return vim.o.columns >= 120 and "git" or "vertical"
@@ -232,8 +240,8 @@ return {
     { "<leader>ss", function() Snacks.picker.lsp_symbols() end,         desc = "LSP Symbols", },
     { "<leader>sk", function() Snacks.picker.keymaps() end,             desc = "Keymaps" },
     { "<leader>sr", function() require("snacks.picker").resume() end,   desc = "Resume snacks picker" },
-    { "<leader>gs", function() Snacks.picker.git_status() end,          desc = "Git Status (changed files)" },
-    { "<leader>gd", function() Snacks.picker.git_diff() end,            desc = "Git Diff (individual changes)" },
+    { "<leader>gs", function() Snacks.picker.git_status({ cwd = git_root() }) end, desc = "Git Status (changed files)" },
+    { "<leader>gd", function() Snacks.picker.git_diff({ cwd = git_root() }) end, desc = "Git Diff (individual changes)" },
     {
       "<leader>gh",
       function()
@@ -241,18 +249,20 @@ return {
         -- staged = false keeps snacks from adding a second "git diff --cached" pass; staging and
         -- restoring are turned off because these hunks are already committed
         -- the commit's header (hash, author, date, message), shown above each hunk like <leader>gl does
+        local root = git_root()
         local header = vim.fn.system({
-          "git", "--no-pager", "show", "--no-patch", "--no-color", "--no-show-signature", "--format=medium", "HEAD",
+          "git", "-C", root, "--no-pager", "show", "--no-patch", "--no-color", "--no-show-signature", "--format=medium", "HEAD",
         })
         if vim.v.shell_error ~= 0 then
           header = nil
         end
         -- a root commit (or the oldest commit of a shallow clone) has no HEAD~1: diff it against git's
         -- empty tree instead, so the whole commit shows as additions
-        vim.fn.system({ "git", "rev-parse", "--verify", "--quiet", "HEAD~1^{commit}" })
+        vim.fn.system({ "git", "-C", root, "rev-parse", "--verify", "--quiet", "HEAD~1^{commit}" })
         local base = vim.v.shell_error == 0 and "HEAD~1" or "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
         Snacks.picker.git_diff({
           title = "Git Diff (current commit)",
+          cwd = root,
           cmd_args = { base, "HEAD" },
           staged = false,
           win = { input = { keys = { ["<Tab>"] = false, ["<c-r>"] = false } } },
@@ -277,9 +287,11 @@ return {
       function()
         -- every commit on every branch and tag, not just HEAD's ancestors, so checking out an older
         -- commit doesn't hide the newer ones. stashes are left out (--exclude must come before --all)
-        local head = vim.trim(vim.fn.system({ "git", "rev-parse", "HEAD" }))
+        local root = git_root()
+        local head = vim.trim(vim.fn.system({ "git", "-C", root, "rev-parse", "HEAD" }))
         local has_head = vim.v.shell_error == 0
         Snacks.picker.git_log({
+          cwd = root,
           cmd_args = { "--exclude=refs/stash", "--all" },
           -- start with the cursor on the checked-out commit (HEAD) once the log has loaded
           on_show = function(picker)
@@ -306,9 +318,9 @@ return {
       end,
       desc = "Git Log (all commits)",
     },
-    { "<leader>gf", function() Snacks.picker.git_log_file() end,        desc = "Git Log (current file)" },
-    { "<leader>gL", function() Snacks.picker.git_log_line() end,        desc = "Git Log (current line)" },
-    { "<leader>gc", function() Snacks.picker.git_branches() end,        desc = "Git Branches (checkout)" },
+    { "<leader>gf", function() Snacks.picker.git_log_file({ cwd = git_root() }) end, desc = "Git Log (current file)" },
+    { "<leader>gL", function() Snacks.picker.git_log_line({ cwd = git_root() }) end, desc = "Git Log (current line)" },
+    { "<leader>gc", function() Snacks.picker.git_branches({ cwd = git_root() }) end, desc = "Git Branches (checkout)" },
     { "<leader>ff", function() Snacks.picker.files() end,               desc = "Find Files (cwd)", },
     { "<leader>.",  function() Snacks.scratch() end,                    desc = "Toggle Scratch Buffer" },
     { "<C-/>",      function() require("config.terminal").toggle() end,     desc = "Toggle Terminal",                 mode = { "n", "t" } },
