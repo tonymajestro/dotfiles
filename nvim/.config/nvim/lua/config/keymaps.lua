@@ -17,10 +17,13 @@ vim.keymap.set("n", "q:", "<NOP>", { noremap = true, silent = true, desc = "Comm
 
 -- visual line
 vim.keymap.set("n", "vv", "V")
+vim.keymap.set("v", "q", "<Esc>")
 
 -- buffer and windows
 vim.keymap.set("n", "<leader>w", "<cmd>w<cr>", { desc = "Write buffers" })
+vim.keymap.set("n", "<leader>W", "<cmd>wa<cr>", { desc = "Write all buffers" })
 vim.keymap.set("n", "<leader>q", "<cmd>q<cr>", { desc = "Quit Neovim" })
+vim.keymap.set("n", "<leader>Q", "<cmd>qa!<cr>", { desc = "Quit Neovim without saving" })
 vim.keymap.set("n", "<leader>bd", "<cmd>bd<cr>", { desc = "Close current buffer" })
 vim.keymap.set("n", "<leader>bb", "<cmd>e #<cr>", { desc = "Switch to Other Buffer" })
 vim.keymap.set("n", "<S-h>", "<cmd>bprevious<cr>", { desc = "Prev Buffer" })

@@ -39,6 +39,8 @@ vim.o.jumpoptions = "stack"
 vim.o.scrolloff = math.floor(vim.o.lines * 0.25)
 vim.o.grepprg = "rg --vimgrep"
 vim.o.winborder = "rounded"
+
+vim.g.autoformat = false
 vim.o.shell = "fish"
 vim.o.undofile = true
 vim.o.undolevels = 10000

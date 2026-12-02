@@ -8,6 +8,7 @@ return {
     },
     keymaps = {
       ["<BS>"] = { "actions.parent", mode = "n" },
+      ["L"] = "actions.select",
     }
   }
 }

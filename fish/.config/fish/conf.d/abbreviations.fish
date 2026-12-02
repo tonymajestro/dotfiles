@@ -1,7 +1,7 @@
 abbr vim nvim
 abbr lg lazygit
 abbr fish_reload_config 'source ~/.config/fish/**/*.fish'
-abbr tree 'tree -C --gitignore'
+abbr tree 'eza --tree'
 abbr pd prevd
 abbr nd nextd
 abbr untar 'tar -xzvf'
