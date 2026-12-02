@@ -201,15 +201,37 @@ return {
     {
       "<C-/>",
       function()
-        -- the terminal replaces the current buffer, so "toggling off" means going back to the previous one
+        -- the terminal replaces the current buffer, so "toggling off" means going back to the previous one,
+        -- with the cursor and scroll position saved when the terminal was opened
         if vim.bo.buftype == "terminal" then
-          local alt = vim.fn.bufnr("#")
-          if alt > 0 and vim.fn.buflisted(alt) == 1 then
-            vim.cmd.buffer(alt)
+          -- detach the snacks terminal from this window first, the way Snacks.win:hide() does but without closing
+          -- the window. otherwise snacks' fixbuf sees another buffer opening in "its" window, closes the window
+          -- and reopens the file in a new one, which loses the cursor position
+          local buf = vim.api.nvim_get_current_buf()
+          for _, term in ipairs(Snacks.terminal.list()) do
+            if term.buf == buf and term.win == vim.api.nvim_get_current_win() then
+              if term.augroup then
+                pcall(vim.api.nvim_del_augroup_by_id, term.augroup)
+                term.augroup = nil
+              end
+              term.win = nil
+              term.closed = true
+            end
+          end
+          local ret = vim.w.term_return
+          if ret and vim.api.nvim_buf_is_valid(ret.buf) then
+            vim.cmd.buffer(ret.buf)
+            vim.fn.winrestview(ret.view)
           else
-            vim.cmd.bprevious()
+            local alt = vim.fn.bufnr("#")
+            if alt > 0 and vim.fn.buflisted(alt) == 1 then
+              vim.cmd.buffer(alt)
+            else
+              vim.cmd.bprevious()
+            end
           end
         else
+          vim.w.term_return = { buf = vim.api.nvim_get_current_buf(), view = vim.fn.winsaveview() }
           Snacks.terminal.toggle()
         end
       end,
