@@ -1,7 +1,5 @@
 -- Terminal toggling lives in config/terminal.lua, Claude Code helpers in config/claude.lua.
 
--- layout for the git pickers (<leader>g...): the "git" layout defined below, or snacks' vertical
--- layout on narrow screens, the same switch snacks makes for its default layout
 -- git root of the current buffer's file (or of the cwd for buffers without one), so the git pickers
 -- work when Neovim was started outside the repo, e.g. in a parent directory of several repos
 local function git_root()
@@ -22,6 +20,8 @@ local function preview_scroll(picker, up)
   end)
 end
 
+-- layout for the git pickers (<leader>g...): the "git" layout defined below, or snacks' vertical
+-- layout on narrow screens, the same switch snacks makes for its default layout
 local git_layout = {
   preset = function()
     return vim.o.columns >= 120 and "git" or "vertical"
@@ -73,6 +73,22 @@ return {
             { win = "preview", title = "{preview}", border = true, width = 0.7 },
           },
         },
+        -- git log pickers: commit list on top (full width, so more of each message fits), preview below at
+        -- 70% of the height
+        git_log = {
+          layout = {
+            box = "vertical",
+            fullscreen = true,
+            {
+              box = "vertical",
+              border = true,
+              title = "{title} {live} {flags}",
+              { win = "input", height = 1, border = "bottom" },
+              { win = "list", border = "none" },
+            },
+            { win = "preview", title = "{preview}", border = true, height = 0.7 },
+          },
+        },
       },
       -- scroll the preview a quarter of its height per keypress (snacks scrolls by 'scroll', half the height)
       actions = {
@@ -96,9 +112,9 @@ return {
         },
       },
       sources = {
-        git_log = { layout = git_layout },
-        git_log_file = { layout = git_layout },
-        git_log_line = { layout = git_layout },
+        git_log = { layout = "git_log" },
+        git_log_file = { layout = "git_log" },
+        git_log_line = { layout = "git_log" },
         git_branches = { layout = git_layout },
         git_diff = {
           layout = git_layout,
