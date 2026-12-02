@@ -151,8 +151,7 @@ return {
           -- 6-column left gutter, the same width as a file's (2 sign + 4 line number columns).
           -- set here too (not just in the TermOpen autocmd) because snacks re-applies these on show and resize
           signcolumn = "yes:3",
-          -- terminal title, indented to line up with the end of the gutter
-          winbar = "      %{get(b:, 'term_title', '')}",
+          winbar = "", -- no title bar: the shell prompt already shows the folder (unset, snacks adds "1: <title>")
         },
       },
     },
