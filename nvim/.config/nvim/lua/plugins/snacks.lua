@@ -3,7 +3,7 @@
 -- layout for the git pickers (<leader>g...): the "git" layout defined below, or snacks' vertical
 -- layout on narrow screens, the same switch snacks makes for its default layout
 -- git root of the current buffer's file (or of the cwd for buffers without one), so the git pickers
--- work when Neovim was started outside the repo, e.g. in a Brazil workspace's src/ directory
+-- work when Neovim was started outside the repo, e.g. in a parent directory of several repos
 local function git_root()
   local name = vim.api.nvim_buf_get_name(0):gsub("^oil://", "") -- oil buffers: oil:///path/to/dir/
   local path = name ~= "" and vim.uv.fs_stat(name) and name or vim.uv.cwd()
