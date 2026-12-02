@@ -352,7 +352,57 @@ return {
       desc = "Git Log (all commits)",
     },
     { "<leader>gf", function() Snacks.picker.git_log_file({ cwd = git_root() }) end, desc = "Git Log (current file)" },
-    { "<leader>gb", function() Snacks.picker.git_log_line({ cwd = git_root() }) end, desc = "Git Log (current line)" },
+    {
+      "<leader>gb",
+      function()
+        -- commits that changed the line under the cursor, like stepping back through git blame. Each preview
+        -- shows how that line changed in the commit (git log -L), not the commit's whole diff.
+        local root = git_root()
+        local file = vim.api.nvim_buf_get_name(0)
+        local line = vim.api.nvim_win_get_cursor(0)[1]
+        local rel = vim.fs.relpath(root, file) or file
+        -- one pass over the line's history: a NUL-prefixed short hash, then the commit header and line diff
+        local log = vim.system({
+          "git", "-C", root, "log", "--no-color", "--no-show-signature",
+          "--format=%x00%h%ncommit %H%nAuthor: %an <%ae>%nDate:   %ad%n%n%w(0,4,4)%B",
+          "-L", line .. ",+1:" .. rel,
+        }, { text = true }):wait()
+        local diffs = {}
+        for chunk in (log.stdout or ""):gmatch("%z([^%z]*)") do
+          local hash, diff = chunk:match("^(%x+)\n(.*)$")
+          if hash then
+            diffs[hash] = diff
+          end
+        end
+        local function diff_for(commit)
+          if diffs[commit] then
+            return diffs[commit]
+          end
+          -- the picker's and this log's abbreviated hashes can differ in length
+          for hash, diff in pairs(diffs) do
+            if vim.startswith(hash, commit) or vim.startswith(commit, hash) then
+              return diff
+            end
+          end
+        end
+        Snacks.picker.git_log_line({
+          cwd = root,
+          preview = function(ctx)
+            local diff = ctx.item.commit and diff_for(ctx.item.commit)
+            if not diff then
+              return Snacks.picker.preview.git_show(ctx)
+            end
+            ctx.item.diff = diff
+            local ok, err = pcall(Snacks.picker.preview.diff, ctx)
+            ctx.item.diff = nil
+            if not ok then
+              error(err)
+            end
+          end,
+        })
+      end,
+      desc = "Git Log (current line, blame-style)",
+    },
     { "<leader>gc", function() Snacks.picker.git_branches({ cwd = git_root() }) end, desc = "Git Branches (checkout)" },
     { "<leader>ff", function() Snacks.picker.files() end,               desc = "Find Files (cwd)", },
     { "<leader>.",  function() Snacks.scratch() end,                    desc = "Toggle Scratch Buffer" },
