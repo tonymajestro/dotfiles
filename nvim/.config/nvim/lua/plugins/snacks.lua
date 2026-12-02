@@ -144,13 +144,13 @@ return {
     terminal = {
       enabled = true,
       win = {
-        position = "current", -- open in the current window instead of a split
+        position = "current", -- open in the current window instead of a split (see the <C-/> keymap below)
         wo = {
-          signcolumn = "yes", -- left gutter when re-showing; first open is handled by the TermOpen autocmd
-          winbar = "  %{get(b:, 'term_title', '')}", -- terminal title, indented to line up with the 2-column gutter
-          -- snacks' default winhighlight, plus a darker gutter (TermGutter is defined in colors.lua)
-          winhighlight = "Normal:SnacksNormal,NormalNC:SnacksNormalNC,WinBar:SnacksWinBar,WinBarNC:SnacksWinBarNC,"
-            .. "FloatTitle:SnacksTitle,FloatFooter:SnacksFooter,WinSeparator:SnacksWinSeparator,SignColumn:TermGutter",
+          -- 6-column left gutter, the same width as a file's (2 sign + 4 line number columns).
+          -- set here too (not just in the TermOpen autocmd) because snacks re-applies these on show and resize
+          signcolumn = "yes:3",
+          -- terminal title, indented to line up with the end of the gutter
+          winbar = "      %{get(b:, 'term_title', '')}",
         },
       },
     },

@@ -67,14 +67,14 @@ vim.api.nvim_create_autocmd("FileType", {
   end,
 })
 
--- left gutter in terminals so output doesn't touch the window edge
+-- 6-column left gutter in terminals, the same width as a file's (2 sign + 4 line number columns)
 -- (runs after Nvim's default TermOpen handler, which sets signcolumn=no)
 vim.api.nvim_create_autocmd("TermOpen", {
   group = vim.api.nvim_create_augroup("terminal_gutter", { clear = true }),
   callback = function()
     -- skip floating terminals (e.g. the <leader>gb blame popup)
     if vim.api.nvim_win_get_config(0).relative == "" then
-      vim.wo[0][0].signcolumn = "yes"
+      vim.wo[0][0].signcolumn = "yes:3"
     end
   end,
 })
