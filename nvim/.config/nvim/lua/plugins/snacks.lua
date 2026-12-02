@@ -352,7 +352,7 @@ return {
       desc = "Git Log (all commits)",
     },
     { "<leader>gf", function() Snacks.picker.git_log_file({ cwd = git_root() }) end, desc = "Git Log (current file)" },
-    { "<leader>gL", function() Snacks.picker.git_log_line({ cwd = git_root() }) end, desc = "Git Log (current line)" },
+    { "<leader>gb", function() Snacks.picker.git_log_line({ cwd = git_root() }) end, desc = "Git Log (current line)" },
     { "<leader>gc", function() Snacks.picker.git_branches({ cwd = git_root() }) end, desc = "Git Branches (checkout)" },
     { "<leader>ff", function() Snacks.picker.files() end,               desc = "Find Files (cwd)", },
     { "<leader>.",  function() Snacks.scratch() end,                    desc = "Toggle Scratch Buffer" },
