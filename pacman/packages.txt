@@ -18,5 +18,4 @@ ttf-nerd-fonts-symbols-mono
 wezterm
 wget
 xclip
-yazi
 zoxide

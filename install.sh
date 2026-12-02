@@ -1,23 +1,37 @@
 #!/bin/bash
-set -e
+# Symlink the dotfiles into $HOME with GNU Stow and write the machine-specific Ghostty config.
+# Safe to re-run.
+set -euo pipefail
 
-GHOSTTY_DIR="ghostty/.config/ghostty"
-GHOSTTY_DEV_CONFIG_FILE="config.dev"
+# run from the repository, wherever the script is called from
+cd "$(dirname "$0")"
 
-# Detect OS type
-OS_TYPE="$(uname)"
+PACKAGES=(fish ghostty nvim starship)
+GHOSTTY_DEV_CONFIG="ghostty/.config/ghostty/config.dev"
 
-# Set ghostty fish shell
-if [[ "$OS_TYPE" == "Darwin" ]]; then
-  echo "Running on macOS"
-  COMMAND="/opt/homebrew/bin/fish --login --interactive"
-elif [[ "$OS_TYPE" == "Linux" ]]; then
-  COMMAND="/usr/bin/fish --login --interactive"
-else
-  echo "Unknown OS: $OS_TYPE"
-fi
+case "$(uname)" in
+  Darwin) echo "Running on macOS" ;;
+  Linux) echo "Running on Linux" ;;
+  *)
+    echo "Unsupported OS: $(uname)" >&2
+    exit 1
+    ;;
+esac
 
-echo "Writing ghostty config to $GHOSTTY_DIR/$GHOSTTY_DEV_CONFIG_FILE"
-echo "command = $COMMAND" >"$GHOSTTY_DIR/$GHOSTTY_DEV_CONFIG_FILE"
+for program in stow fish; do
+  if ! command -v "$program" >/dev/null; then
+    echo "$program is not installed" >&2
+    exit 1
+  fi
+done
+
+# Ghostty starts fish from the path found on this machine (config.dev is git-ignored and
+# loaded by ghostty/.config/ghostty/config)
+echo "Writing Ghostty config to $GHOSTTY_DEV_CONFIG"
+echo "command = $(command -v fish) --login --interactive" >"$GHOSTTY_DEV_CONFIG"
+
+# --restow so re-running updates the links instead of failing on existing ones
+echo "Linking ${PACKAGES[*]} into $HOME"
+stow --restow --target="$HOME" "${PACKAGES[@]}"
 
 echo "Installation complete."

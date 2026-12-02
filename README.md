@@ -1,19 +1,19 @@
 # Dotfiles
-This repository contains dotfiles for nvim, fish, starship, and other dev programs.
+This repository contains dotfiles for nvim, fish, starship, ghostty, and other dev programs.
 
 ## Usage
 This repository takes advantage of [GNU Stow](https://www.gnu.org/software/stow/) for managing symlinks to the appropriate dotfile directory.
-This can be installed using homebrew or any other popular package manager.
+Install it and fish using homebrew or any other popular package manager.
 
-```brew install stow```
+```brew install stow fish```
 
-Next, clone the repository into your home directory and use stow to create symlinks to the appropriate locations:
+Next, clone the repository into your home directory and run the install script:
 
 ```
 git clone git@github.com:tonymajestro/dotfiles.git ~/.dotfiles
-cd ~/.dotfiles
-
-stow nvim
-stow fish
-stow starship
+~/.dotfiles/install.sh
 ```
+
+The script uses stow to symlink nvim, fish, starship, and ghostty into your home directory, and writes
+`ghostty/.config/ghostty/config.dev` so Ghostty starts fish from wherever it is installed on this machine.
+It is safe to re-run.
