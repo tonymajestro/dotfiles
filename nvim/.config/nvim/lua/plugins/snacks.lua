@@ -266,7 +266,40 @@ return {
       end,
       desc = "Git Diff (current commit)",
     },
-    { "<leader>gl", function() Snacks.picker.git_log() end,             desc = "Git Log (all commits)" },
+    {
+      "<leader>gl",
+      function()
+        -- every commit on every branch and tag, not just HEAD's ancestors, so checking out an older
+        -- commit doesn't hide the newer ones. stashes are left out (--exclude must come before --all)
+        local head = vim.trim(vim.fn.system({ "git", "rev-parse", "HEAD" }))
+        local has_head = vim.v.shell_error == 0
+        Snacks.picker.git_log({
+          cmd_args = { "--exclude=refs/stash", "--all" },
+          -- start with the cursor on the checked-out commit (HEAD) once the log has loaded
+          on_show = function(picker)
+            if not has_head then
+              return
+            end
+            local function select_head()
+              if picker.closed then
+                return
+              end
+              if picker:is_active() then
+                return vim.defer_fn(select_head, 30)
+              end
+              for idx, item in ipairs(picker:items()) do
+                if item.commit and head:sub(1, #item.commit) == item.commit then
+                  picker.list:view(idx)
+                  return
+                end
+              end
+            end
+            select_head()
+          end,
+        })
+      end,
+      desc = "Git Log (all commits)",
+    },
     { "<leader>gf", function() Snacks.picker.git_log_file() end,        desc = "Git Log (current file)" },
     { "<leader>gL", function() Snacks.picker.git_log_line() end,        desc = "Git Log (current line)" },
     { "<leader>gc", function() Snacks.picker.git_branches() end,        desc = "Git Branches (checkout)" },
