@@ -10,6 +10,18 @@ local function git_root()
   return Snacks.git.get_root(path) or vim.uv.cwd()
 end
 
+-- scroll the picker's preview window by a quarter of its height
+local function preview_scroll(picker, up)
+  local win = picker.preview.win
+  if not win:valid() then
+    return
+  end
+  local lines = math.max(1, math.floor(vim.api.nvim_win_get_height(win.win) / 4))
+  vim.api.nvim_win_call(win.win, function()
+    vim.cmd(("normal! %d%s"):format(lines, vim.keycode(up and "<c-y>" or "<c-e>")))
+  end)
+end
+
 local git_layout = {
   preset = function()
     return vim.o.columns >= 120 and "git" or "vertical"
@@ -61,6 +73,11 @@ return {
             { win = "preview", title = "{preview}", border = true, width = 0.7 },
           },
         },
+      },
+      -- scroll the preview a quarter of its height per keypress (snacks scrolls by 'scroll', half the height)
+      actions = {
+        preview_scroll_down = function(picker) preview_scroll(picker, false) end,
+        preview_scroll_up = function(picker) preview_scroll(picker, true) end,
       },
       win = {
         input = {
