@@ -7,3 +7,6 @@ foo.*
 *.log
 data
 **/dev.lua
+
+# machine-local work config, symlinked from ~/work-dotfiles/nvim
+lua/work
