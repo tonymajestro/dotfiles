@@ -1,5 +1,13 @@
 -- Terminal toggling lives in config/terminal.lua, Claude Code helpers in config/claude.lua.
 
+-- layout for the git pickers (<leader>g...): the "git" layout defined below, or snacks' vertical
+-- layout on narrow screens, the same switch snacks makes for its default layout
+local git_layout = {
+  preset = function()
+    return vim.o.columns >= 120 and "git" or "vertical"
+  end,
+}
+
 return {
   "folke/snacks.nvim",
   dependencies = "nvim-tree/nvim-web-devicons",
@@ -28,6 +36,21 @@ return {
       layouts = {
         default = { fullscreen = true },
         vertical = { fullscreen = true },
+        -- the default layout with a narrower list: 30% list, 70% preview (used by the git pickers below)
+        git = {
+          layout = {
+            box = "horizontal",
+            fullscreen = true,
+            {
+              box = "vertical",
+              border = true,
+              title = "{title} {live} {flags}",
+              { win = "input", height = 1, border = "bottom" },
+              { win = "list", border = "none" },
+            },
+            { win = "preview", title = "{preview}", border = true, width = 0.7 },
+          },
+        },
       },
       win = {
         input = {
@@ -46,7 +69,12 @@ return {
         },
       },
       sources = {
+        git_log = { layout = git_layout },
+        git_log_file = { layout = git_layout },
+        git_log_line = { layout = git_layout },
+        git_branches = { layout = git_layout },
         git_diff = {
+          layout = git_layout,
           -- jump to the hunk's first changed line rather than the context lines above it
           transform = function(item)
             -- this also runs on the raw `git diff` output lines; only finished hunk items have pos + diff
@@ -69,6 +97,7 @@ return {
           end,
         },
         git_status = {
+          layout = git_layout,
           -- open the file at its first changed line, i.e. the first hunk the diff preview shows
           confirm = function(picker, item)
             picker:close()
@@ -203,6 +232,40 @@ return {
     { "<leader>sr", function() require("snacks.picker").resume() end,   desc = "Resume snacks picker" },
     { "<leader>gs", function() Snacks.picker.git_status() end,          desc = "Git Status (changed files)" },
     { "<leader>gd", function() Snacks.picker.git_diff() end,            desc = "Git Diff (individual changes)" },
+    {
+      "<leader>gh",
+      function()
+        -- the changes made by the current commit (HEAD~1 -> HEAD), one entry per hunk like <leader>gd.
+        -- staged = false keeps snacks from adding a second "git diff --cached" pass; staging and
+        -- restoring are turned off because these hunks are already committed
+        -- the commit's header (hash, author, date, message), shown above each hunk like <leader>gl does
+        local header = vim.fn.system({
+          "git", "--no-pager", "show", "--no-patch", "--no-color", "--no-show-signature", "--format=medium", "HEAD",
+        })
+        if vim.v.shell_error ~= 0 then
+          header = nil
+        end
+        Snacks.picker.git_diff({
+          title = "Git Diff (current commit)",
+          cmd_args = { "HEAD~1", "HEAD" },
+          staged = false,
+          win = { input = { keys = { ["<Tab>"] = false, ["<c-r>"] = false } } },
+          -- snacks' diff renderer draws a "commit <hash>" block before the diff as a commit header
+          preview = function(ctx)
+            local diff = ctx.item.diff
+            if header and diff then
+              ctx.item.diff = header .. "\n" .. diff
+            end
+            local ok, err = pcall(Snacks.picker.preview.diff, ctx)
+            ctx.item.diff = diff
+            if not ok then
+              error(err)
+            end
+          end,
+        })
+      end,
+      desc = "Git Diff (current commit)",
+    },
     { "<leader>gl", function() Snacks.picker.git_log() end,             desc = "Git Log (all commits)" },
     { "<leader>gf", function() Snacks.picker.git_log_file() end,        desc = "Git Log (current file)" },
     { "<leader>gL", function() Snacks.picker.git_log_line() end,        desc = "Git Log (current line)" },
