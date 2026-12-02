@@ -21,9 +21,11 @@ return {
     },
     picker = {
       enabled = true,
+      -- the default picker layouts open full screen. pickers with their own layout are unaffected:
+      -- <leader><space> passes a custom one, <leader>/ (lines) uses ivy, the explorer uses sidebar
       layouts = {
-        default = { layout = { width = 0.9, height = 0.9 } },
-        vertical = { layout = { width = 0.9, height = 0.9 } },
+        default = { fullscreen = true },
+        vertical = { fullscreen = true },
       },
       win = {
         input = {
