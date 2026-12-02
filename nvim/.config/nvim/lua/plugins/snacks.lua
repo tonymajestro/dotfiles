@@ -33,6 +33,15 @@ return {
         input = {
           keys = {
             ["<Esc>"] = { "close", mode = { "n", "i" } },
+            -- scroll the preview instead of the list (snacks defaults these to list_scroll_*)
+            ["<c-d>"] = { "preview_scroll_down", mode = { "n", "i" } },
+            ["<c-u>"] = { "preview_scroll_up", mode = { "n", "i" } },
+          },
+        },
+        list = {
+          keys = {
+            ["<c-d>"] = "preview_scroll_down",
+            ["<c-u>"] = "preview_scroll_up",
           },
         },
       },
