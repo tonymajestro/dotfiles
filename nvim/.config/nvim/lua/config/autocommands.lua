@@ -66,15 +66,3 @@ vim.api.nvim_create_autocmd("FileType", {
     vim.keymap.set("n", "<CR>", "<CR>:cclose<CR>", { buffer = true })
   end,
 })
-
--- 4-column left gutter in terminals
--- (runs after Nvim's default TermOpen handler, which sets signcolumn=no)
-vim.api.nvim_create_autocmd("TermOpen", {
-  group = vim.api.nvim_create_augroup("terminal_gutter", { clear = true }),
-  callback = function()
-    -- skip floating terminals (e.g. the <leader>gb blame popup)
-    if vim.api.nvim_win_get_config(0).relative == "" then
-      vim.wo[0][0].signcolumn = "yes:2"
-    end
-  end,
-})

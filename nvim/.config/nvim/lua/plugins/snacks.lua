@@ -159,9 +159,8 @@ return {
       win = {
         position = "current", -- open in the current window instead of a split (see the <C-/> keymap below)
         wo = {
-          -- 4-column left gutter.
-          -- set here too (not just in the TermOpen autocmd) because snacks re-applies these on show and resize
-          signcolumn = "yes:2",
+          -- no left gutter. set explicitly: the terminal reuses the current window, which may have one
+          signcolumn = "no",
           winbar = "", -- no title bar: the shell prompt already shows the folder (unset, snacks adds "1: <title>")
         },
       },
