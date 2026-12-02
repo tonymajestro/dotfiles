@@ -150,9 +150,9 @@ return {
       win = {
         position = "current", -- open in the current window instead of a split (see the <C-/> keymap below)
         wo = {
-          -- 6-column left gutter, the same width as a file's (2 sign + 4 line number columns).
+          -- 4-column left gutter.
           -- set here too (not just in the TermOpen autocmd) because snacks re-applies these on show and resize
-          signcolumn = "yes:3",
+          signcolumn = "yes:2",
           winbar = "", -- no title bar: the shell prompt already shows the folder (unset, snacks adds "1: <title>")
         },
       },
