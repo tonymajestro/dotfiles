@@ -38,6 +38,8 @@ return {
   branch = "main",
   lazy = false, -- main branch does not support lazy-loading
   build = ":TSUpdate",
+  -- mason.setup() puts tree-sitter-cli on PATH before parsers are installed
+  dependencies = { "mason-org/mason.nvim" },
   config = function()
     -- async, no-op for parsers that are already installed
     require("nvim-treesitter").install(parsers)
