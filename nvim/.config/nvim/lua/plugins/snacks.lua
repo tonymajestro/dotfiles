@@ -247,9 +247,13 @@ return {
         if vim.v.shell_error ~= 0 then
           header = nil
         end
+        -- a root commit (or the oldest commit of a shallow clone) has no HEAD~1: diff it against git's
+        -- empty tree instead, so the whole commit shows as additions
+        vim.fn.system({ "git", "rev-parse", "--verify", "--quiet", "HEAD~1^{commit}" })
+        local base = vim.v.shell_error == 0 and "HEAD~1" or "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
         Snacks.picker.git_diff({
           title = "Git Diff (current commit)",
-          cmd_args = { "HEAD~1", "HEAD" },
+          cmd_args = { base, "HEAD" },
           staged = false,
           win = { input = { keys = { ["<Tab>"] = false, ["<c-r>"] = false } } },
           -- snacks' diff renderer draws a "commit <hash>" block before the diff as a commit header
