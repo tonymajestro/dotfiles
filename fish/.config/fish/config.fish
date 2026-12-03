@@ -17,3 +17,6 @@ if status is-interactive
     zoxide init fish | source
     starship init fish | source
 end
+
+# Added by AIM CLI
+set -gx PATH "$HOME/.aim/mcp-servers" $PATH
