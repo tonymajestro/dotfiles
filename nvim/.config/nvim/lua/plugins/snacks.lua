@@ -16,6 +16,17 @@ end
 return {
   "folke/snacks.nvim",
   dependencies = "nvim-tree/nvim-web-devicons",
+  init = function()
+    -- record file visits for the pickers' frecency ranking (<leader><space>) from startup. snacks only
+    -- starts recording when a picker first opens, so files opened before that went uncounted.
+    -- requiring the module makes lazy.nvim load snacks
+    vim.api.nvim_create_autocmd("UIEnter", {
+      once = true,
+      callback = function()
+        require("snacks.picker.core.frecency").setup()
+      end,
+    })
+  end,
   opts = {
     styles = {
       input = {
@@ -168,7 +179,15 @@ return {
             { win = "preview", title = "{preview}", height = 0.4,     border = "top" },
           },
         }
-        Snacks.picker.smart({ multi = { "files" }, layout = select })
+        -- files in the current folder. Before typing, most recently used first: open buffers (by last
+        -- use, not the current one), then recently opened files, then the rest. While typing, matches
+        -- are also ranked by how often and how recently each file was opened (frecency)
+        Snacks.picker.smart({
+          multi = { { source = "buffers", current = false }, "recent", "files" },
+          filter = { cwd = true },
+          matcher = { sort_empty = false }, -- keep that most-recent-first order until something is typed
+          layout = select,
+        })
       end,
       desc = "Find Files (cwd)",
     },
