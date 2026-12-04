@@ -1,5 +1,5 @@
--- Terminal toggling lives in config/terminal.lua, Claude Code in the local plugin claude.nvim/ (set up
--- in plugins/claude.lua), and the git pickers (<leader>g...) in plugins/snacks-git.lua.
+-- Claude Code lives in the local plugin claude.nvim/ (set up in plugins/claude.lua), and the git pickers
+-- (<leader>g...) in plugins/snacks-git.lua.
 
 -- scroll the picker's preview window by a quarter of its height
 local function preview_scroll(picker, up)
@@ -147,10 +147,12 @@ return {
     terminal = {
       enabled = true,
       win = {
-        position = "current", -- open in the current window instead of a split (see the <C-/> keymap below)
+        -- a split across the bottom, 40% of the editor's height, like the Claude Code terminal
+        position = "bottom",
+        height = 0.4,
         wo = {
-          -- no left gutter. set explicitly: the terminal reuses the current window, which may have one
-          signcolumn = "no",
+          signcolumn = "no", -- no left gutter
+
           winbar = "", -- no title bar: the shell prompt already shows the folder (unset, snacks adds "1: <title>")
         },
       },
@@ -203,16 +205,25 @@ return {
     {
       "<C-/>",
       function()
-        -- in the Claude Code terminal: close it (back to the file). anywhere else: toggle the shell
-        if vim.bo.buftype == "terminal" and require("claude").is_terminal(0) then
-          require("claude").toggle()
-        else
-          require("config.terminal").toggle()
+        -- only closes: the Claude Code terminal (through claude.nvim) or the snacks terminal you're in.
+        -- outside a terminal it does nothing; <leader>t opens the shell, <leader>cc Claude Code
+        if vim.bo.buftype ~= "terminal" then
+          return
+        end
+        if require("claude").is_terminal(0) then
+          return require("claude").toggle()
+        end
+        local buf = vim.api.nvim_get_current_buf()
+        for _, term in ipairs(Snacks.terminal.list()) do
+          if term.buf == buf then
+            return term:hide()
+          end
         end
       end,
-      desc = "Toggle Terminal (closes Claude Code)",
+      desc = "Close Terminal",
       mode = { "n", "t" },
     },
+    { "<leader>t",  function() Snacks.terminal.toggle() end,            desc = "Toggle Terminal" },
     { "gd",         function() Snacks.picker.lsp_definitions() end,     desc = "Goto Definition" },
     { "gD",         function() Snacks.picker.lsp_declarations() end,    desc = "Goto Declaration" },
     { "gI",         function() Snacks.picker.lsp_implementations() end, desc = "Goto Implementation" },
