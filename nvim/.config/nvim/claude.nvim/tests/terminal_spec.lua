@@ -160,6 +160,31 @@ return {
     T.eq(vim.api.nvim_buf_get_name(0), path, "back on the file")
   end },
 
+  { "close hides the terminal at either position, and leaves nothing open", function()
+    setup({ position = "bottom" })
+    local path = T.open_file()
+    for _, position in ipairs({ "current", "bottom" }) do
+      T.ok(claude.toggle({ position = position }), "toggle returned the terminal")
+      T.wait(function() return vim.bo.buftype == "terminal" end, 3000, "the terminal to be current (" .. position .. ")")
+      claude.close()
+      T.eq(#T.windows(), 1, "windows after close (" .. position .. ")")
+      T.eq(vim.api.nvim_buf_get_name(0), path, "back on the file (" .. position .. ")")
+    end
+    claude.close() -- already hidden: nothing happens
+    T.eq(#T.windows(), 1, "windows after closing a hidden terminal")
+    T.eq(vim.api.nvim_buf_get_name(0), path, "still on the file")
+  end },
+
+  { "close_keys close a terminal opened at the other position", function()
+    setup({ position = "bottom", close_keys = { "<Esc>" } })
+    local path = T.open_file()
+    claude.toggle({ position = "current" })
+    T.wait(function() return vim.bo.buftype == "terminal" end, 3000, "the terminal to be current")
+    press_in_terminal("<Esc>")
+    T.eq(#T.windows(), 1, "windows")
+    T.eq(vim.api.nvim_buf_get_name(0), path, "back on the file")
+  end },
+
   { "close_keys close the bottom split every time it's shown", function()
     close_keys_test("bottom")
   end },

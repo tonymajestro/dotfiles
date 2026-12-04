@@ -31,6 +31,12 @@ function M.toggle(opts)
   return require("claude.terminal").toggle(opts)
 end
 
+--- hide the Claude Code terminal wherever it's shown; does nothing when it's hidden
+function M.close()
+  ensure_setup()
+  return require("claude.terminal").close()
+end
+
 --- open the terminal and type a reference to the selected lines, e.g. "@lua/foo.lua#L10-20 "
 ---@param opts? { position?: "bottom"|"current" } see toggle()
 function M.send_selection(opts)

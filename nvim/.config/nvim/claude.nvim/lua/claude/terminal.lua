@@ -164,6 +164,15 @@ local function watch_files(term)
   end))
 end
 
+--- hide the terminal wherever it's shown (bottom split or filling a window); does nothing when it's hidden
+function M.close()
+  M.clear_selection()
+  local term = Snacks.terminal.get(M.cmd(), { create = false })
+  if shown_at(term) then
+    hide(term)
+  end
+end
+
 --- show or hide the terminal
 ---@param call? { position?: "bottom"|"current" } position: for this call, instead of terminal.position
 ---@return snacks.win? terminal the terminal, when it was shown
@@ -185,7 +194,7 @@ function M.toggle(call)
   end
   if term and term.buf and vim.api.nvim_buf_is_valid(term.buf) and vim.api.nvim_get_current_buf() == term.buf then
     for _, key in ipairs(config.options.terminal.close_keys or {}) do
-      vim.keymap.set({ "t", "n" }, key, M.toggle, { buffer = term.buf, desc = "Close Claude Code" })
+      vim.keymap.set({ "t", "n" }, key, M.close, { buffer = term.buf, desc = "Close Claude Code" })
     end
     -- shown again after being hidden: Claude Code's classic renderer answers the focus events Neovim sends
     -- (lost on hide, gained on show) by drawing its prompt a line below its cursor, so what you type lands

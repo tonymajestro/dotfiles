@@ -211,7 +211,7 @@ return {
           return
         end
         if require("claude").is_terminal(0) then
-          return require("claude").toggle()
+          return require("claude").close()
         end
         local buf = vim.api.nvim_get_current_buf()
         for _, term in ipairs(Snacks.terminal.list()) do
