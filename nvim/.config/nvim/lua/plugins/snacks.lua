@@ -1,5 +1,5 @@
--- Terminal toggling lives in config/terminal.lua, Claude Code helpers in config/claude.lua, and the git
--- pickers (<leader>g...) in plugins/snacks-git.lua.
+-- Terminal toggling lives in config/terminal.lua, Claude Code in the local plugin claude.nvim/ (set up
+-- in plugins/claude.lua), and the git pickers (<leader>g...) in plugins/snacks-git.lua.
 
 -- scroll the picker's preview window by a quarter of its height
 local function preview_scroll(picker, up)
@@ -200,10 +200,19 @@ return {
     { "<leader>sk", function() Snacks.picker.keymaps() end,             desc = "Keymaps" },
     { "<leader>sr", function() require("snacks.picker").resume() end,   desc = "Resume snacks picker" },
     { "<leader>.",  function() Snacks.scratch() end,                    desc = "Toggle Scratch Buffer" },
-    { "<C-/>",      function() require("config.terminal").toggle() end,     desc = "Toggle Terminal",                 mode = { "n", "t" } },
-    { "<C-'>",      function() require("config.claude").toggle() end,       desc = "Toggle Claude Code",              mode = { "n", "t" } },
-    { "<C-'>",      function() require("config.claude").send_selection() end, desc = "Ask Claude Code about selection", mode = "x" },
-    { "<leader>cc", function() require("config.claude").edit() end,         desc = "Ask Claude to change line/selection", mode = { "n", "x" } },
+    {
+      "<C-/>",
+      function()
+        -- in the Claude Code terminal: close it (back to the file). anywhere else: toggle the shell
+        if vim.bo.buftype == "terminal" and require("claude").is_terminal(0) then
+          require("claude").toggle()
+        else
+          require("config.terminal").toggle()
+        end
+      end,
+      desc = "Toggle Terminal (closes Claude Code)",
+      mode = { "n", "t" },
+    },
     { "gd",         function() Snacks.picker.lsp_definitions() end,     desc = "Goto Definition" },
     { "gD",         function() Snacks.picker.lsp_declarations() end,    desc = "Goto Declaration" },
     { "gI",         function() Snacks.picker.lsp_implementations() end, desc = "Goto Implementation" },

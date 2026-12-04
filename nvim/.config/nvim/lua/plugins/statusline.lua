@@ -1,11 +1,11 @@
--- true when the current buffer is the Claude Code terminal (buffer name "term://<cwd>//<pid>:claude ...")
+-- true when the current buffer is the Claude Code terminal (claude.nvim)
 local function in_claude()
-  return vim.bo.buftype == "terminal" and vim.api.nvim_buf_get_name(0):match("//%d+:claude") ~= nil
+  return vim.bo.buftype == "terminal" and require("claude").is_terminal(0)
 end
 
 -- the name of the Claude Code session running in the current terminal buffer, or nil when unknown
 local function claude_session_name()
-  local session = require("config.claude").session(0)
+  local session = require("claude").session(0)
   return session and session.name ~= "" and session.name or nil
 end
 

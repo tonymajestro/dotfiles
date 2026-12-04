@@ -1,4 +1,4 @@
--- Terminals (<C-/> shell, <C-'> Claude Code) open in the current window and replace the buffer there.
+-- Terminals (<C-/> shell, <leader>cc Claude Code) open in the current window and replace the buffer there.
 -- Each key toggles its own terminal: pressed in that terminal it goes back to the buffer the terminals
 -- replaced (cursor and scroll position restored); pressed in the other terminal it switches straight to it.
 
