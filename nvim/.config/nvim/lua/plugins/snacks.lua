@@ -27,24 +27,12 @@ return {
           i_esc = { "<esc>", { "cancel" }, mode = "i", expr = true },
         }
       },
-      -- shell and Claude Code terminals: scroll back through output with <C-u>/<C-d>
+      -- shell and Claude Code terminals: <C-u> while typing leaves terminal mode and scrolls up half a page
+      -- (the program no longer gets <C-u>). Once scrolled back, <C-u>/<C-d> are the usual normal-mode
+      -- scrolls; <C-d> while typing still reaches the program (EOF). Press i to type again.
       terminal = {
         keys = {
-          -- while typing: leave terminal mode and scroll up half a page (the program no longer gets <C-u>)
           term_scroll_up = { "<c-u>", "<c-\\><c-n><c-u>", mode = "t", expr = true, desc = "Scroll up" },
-          -- while scrolled back: scroll down half a page, and back to typing once the end of the output is
-          -- in view. <C-d> while typing still reaches the program (EOF)
-          term_scroll_down = {
-            "<c-d>",
-            function()
-              vim.cmd("normal! " .. vim.keycode("<c-d>"))
-              if vim.fn.line("w$") >= vim.fn.line("$") then
-                vim.cmd.startinsert()
-              end
-            end,
-            mode = "n",
-            desc = "Scroll down",
-          },
         },
       },
     },
