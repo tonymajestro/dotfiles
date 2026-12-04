@@ -9,6 +9,18 @@ local function git_root()
   return Snacks.git.get_root(path) or vim.uv.cwd()
 end
 
+-- whether the current buffer is a file on disk, warning when it isn't: the file-history pickers run git
+-- on its path, which fails with an empty path (terminals, pickers, scratch buffers)
+local function in_file()
+  local name = vim.api.nvim_buf_get_name(0)
+  local stat = vim.bo.buftype == "" and name ~= "" and vim.uv.fs_stat(name)
+  if stat and stat.type == "file" then
+    return true
+  end
+  vim.notify("Not in a file: open one to see its git history", vim.log.levels.WARN, { title = "Git" })
+  return false
+end
+
 -- layout for the git pickers: the "git" layout defined below, or snacks' vertical layout on narrow
 -- screens, the same switch snacks makes for its default layout
 local git_layout = {
@@ -22,7 +34,7 @@ return {
   opts = {
     picker = {
       layouts = {
-        -- the default layout with a narrower list: 30% list, 70% preview (used by the git pickers below)
+        -- the default layout with a narrower list: 33% list, 67% preview (used by the git pickers below)
         git = {
           layout = {
             box = "horizontal",
@@ -34,7 +46,7 @@ return {
               { win = "input", height = 1, border = "bottom" },
               { win = "list", border = "none" },
             },
-            { win = "preview", title = "{preview}", border = true, width = 0.7 },
+            { win = "preview", title = "{preview}", border = true, width = 0.67 },
           },
         },
         -- git log pickers: commit list on top (full width, so more of each message fits), preview below at
@@ -194,12 +206,23 @@ return {
       end,
       desc = "Git Log (all commits)",
     },
-    { "<leader>gf", function() Snacks.picker.git_log_file({ cwd = git_root() }) end, desc = "Git Log (current file)" },
+    {
+      "<leader>gf",
+      function()
+        if in_file() then
+          Snacks.picker.git_log_file({ cwd = git_root() })
+        end
+      end,
+      desc = "Git Log (current file)",
+    },
     {
       "<leader>gb",
       function()
         -- commits that changed the line under the cursor, like stepping back through git blame. Each preview
         -- shows how that line changed in the commit (git log -L), not the commit's whole diff.
+        if not in_file() then
+          return
+        end
         local root = git_root()
         local file = vim.api.nvim_buf_get_name(0)
         local line = vim.api.nvim_win_get_cursor(0)[1]
