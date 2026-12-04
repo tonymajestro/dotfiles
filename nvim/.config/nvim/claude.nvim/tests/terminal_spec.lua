@@ -121,6 +121,45 @@ return {
     end
   end },
 
+  { "toggle's position overrides terminal.position for that call", function()
+    setup({ position = "bottom" })
+    local path = T.open_file()
+    local win = vim.api.nvim_get_current_win()
+    T.ok(claude.toggle({ position = "current" }), "toggle returned the terminal")
+    T.wait(function() return vim.bo.buftype == "terminal" end, 3000, "the terminal to be current")
+    T.eq(vim.api.nvim_get_current_win(), win, "same window")
+    T.eq(#T.windows(), 1, "windows")
+    claude.toggle({ position = "current" })
+    T.eq(vim.api.nvim_buf_get_name(0), path, "back on the file")
+    open() -- no position: the configured bottom split
+    T.eq(#T.windows(), 2, "windows")
+  end },
+
+  { "the other position moves the shown terminal, keeping the session", function()
+    setup({ position = "bottom" })
+    local path = T.open_file()
+    local file_win = vim.api.nvim_get_current_win()
+    local term = open()
+    local buf, job = term.buf, vim.b[term.buf].terminal_job_id
+    T.eq(#T.windows(), 2, "bottom split")
+    -- from the split to the window it was opened from
+    claude.toggle({ position = "current" })
+    T.wait(function() return vim.bo.buftype == "terminal" end, 3000, "the terminal to be current")
+    T.eq(#T.windows(), 1, "the split closed")
+    T.eq(vim.api.nvim_get_current_win(), file_win, "in the file's window")
+    T.eq(vim.api.nvim_get_current_buf(), buf, "same terminal buffer")
+    T.eq(vim.fn.jobwait({ job }, 0)[1], -1, "same session still running")
+    -- and back to a split: the window gets the file back
+    claude.toggle({ position = "bottom" })
+    T.wait(function() return #T.windows() == 2 end, 3000, "the split to open")
+    T.eq(vim.api.nvim_win_get_buf(file_win), vim.fn.bufnr(path), "file back in its window")
+    T.eq(vim.api.nvim_get_current_buf(), buf, "same terminal buffer in the split")
+    -- and closed
+    claude.toggle({ position = "bottom" })
+    T.eq(#T.windows(), 1, "closed")
+    T.eq(vim.api.nvim_buf_get_name(0), path, "back on the file")
+  end },
+
   { "close_keys close the bottom split every time it's shown", function()
     close_keys_test("bottom")
   end },

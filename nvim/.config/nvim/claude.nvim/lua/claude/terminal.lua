@@ -22,27 +22,35 @@ function M.cmd()
   return opts.continue and ("%s --continue || %s"):format(base, base) or base
 end
 
--- position = "bottom": a snacks split, which toggles on its own
-local function toggle_bottom(cmd)
-  local term, created = Snacks.terminal.get(cmd, { win = { position = "bottom", height = config.options.terminal.height } })
-  if term and not created then
-    term:toggle()
-  end
-  return term, created
+-- snacks window options for a position: "bottom", a split across the bottom of the editor, or "current",
+-- in place of the current window's buffer
+local function win_opts(position)
+  return { position = position, height = config.options.terminal.height }
 end
 
--- position = "current": snacks can't hide a terminal that fills the current window (there's no other
--- window to fall back to), so closing switches the window back to the buffer the terminal replaced.
--- detach first, the way Snacks.win:hide() does without closing the window: otherwise snacks sees
--- another buffer opening in "its" window, closes the window and reopens that buffer in a new one
-local function toggle_current(cmd)
-  local term = Snacks.terminal.get(cmd, { create = false })
-  if term and term:buf_valid() and term.buf == vim.api.nvim_get_current_buf() then
-    if term.augroup then
-      pcall(vim.api.nvim_del_augroup_by_id, term.augroup)
-      term.augroup = nil
-    end
-    term.win, term.closed = nil, true
+-- where the terminal is shown ("bottom" or "current"), or nil when it's hidden
+local function shown_at(term)
+  if term and term:buf_valid() and term:win_valid() and vim.api.nvim_win_get_buf(term.win) == term.buf then
+    return term.opts.position
+  end
+end
+
+-- hide a shown terminal. A bottom split closes. A terminal filling a window can't be closed that way
+-- (there may be no other window to fall back to), so that window switches back to the buffer the
+-- terminal replaced. Detach first, the way Snacks.win:hide() does without closing the window: otherwise
+-- snacks sees another buffer opening in "its" window, closes the window and reopens that buffer in a new one
+local function hide(term)
+  if term.opts.position ~= "current" then
+    term:hide()
+    return
+  end
+  local win = term.win
+  if term.augroup then
+    pcall(vim.api.nvim_del_augroup_by_id, term.augroup)
+    term.augroup = nil
+  end
+  term.win, term.closed = nil, true
+  vim.api.nvim_win_call(win, function()
     local ret = vim.w.claude_return
     if ret and vim.api.nvim_buf_is_valid(ret.buf) then
       vim.cmd.buffer(ret.buf)
@@ -51,15 +59,32 @@ local function toggle_current(cmd)
       local alt = vim.fn.bufnr("#")
       vim.cmd(alt > 0 and vim.fn.buflisted(alt) == 1 and ("buffer " .. alt) or "bprevious")
     end
-    return nil
+  end)
+end
+
+-- show the terminal at position, or hide it if it's already there (a bottom split anywhere, or filling the
+-- current window). Shown at the other position, it moves: the same session, never a second one
+local function show_or_hide(cmd, position)
+  local term = Snacks.terminal.get(cmd, { create = false })
+  local at = shown_at(term)
+  if at then
+    if at == position and (position ~= "current" or term.win == vim.api.nvim_get_current_win()) then
+      hide(term)
+      return nil
+    end
+    hide(term)
   end
-  vim.w.claude_return = { buf = vim.api.nvim_get_current_buf(), view = vim.fn.winsaveview() }
-  local created
-  term, created = Snacks.terminal.get(cmd, { win = { position = "current" } })
-  if term and not created then
+  if position == "current" then
+    -- after hiding: hiding a bottom split may have moved the cursor to another window
+    vim.w.claude_return = { buf = vim.api.nvim_get_current_buf(), view = vim.fn.winsaveview() }
+  end
+  if term and term:buf_valid() then
+    -- snacks opens the window from these options each time it's shown
+    term.opts = vim.tbl_extend("force", term.opts, win_opts(position))
     term:show()
+    return term, false
   end
-  return term, created
+  return Snacks.terminal.get(cmd, { win = win_opts(position) })
 end
 
 -- the highlight send_selection puts on the selected lines, until Claude has answered or the terminal is
@@ -140,19 +165,18 @@ local function watch_files(term)
 end
 
 --- show or hide the terminal
+---@param call? { position?: "bottom"|"current" } position: for this call, instead of terminal.position
 ---@return snacks.win? terminal the terminal, when it was shown
 ---@return boolean? created whether it was just started
-function M.toggle()
+function M.toggle(call)
   M.clear_selection()
   local cmd = M.cmd()
   local opts = config.options.terminal
   local term, created
   if opts.toggle then
     term, created = opts.toggle(cmd)
-  elseif opts.position == "current" then
-    term, created = toggle_current(cmd)
   else
-    term, created = toggle_bottom(cmd)
+    term, created = show_or_hide(cmd, call and call.position or opts.position)
   end
   -- map terminal.close_keys in the terminal's buffer each time it's shown: snacks sets its own buffer
   -- keymaps on every show (including <Esc> in terminal mode), which would replace them
@@ -213,7 +237,8 @@ function M.reference(file, from, to)
 end
 
 --- open the terminal and type a reference to the selected lines into Claude's prompt
-function M.send_selection()
+---@param call? { position?: "bottom"|"current" } see toggle()
+function M.send_selection(call)
   local file = vim.api.nvim_buf_get_name(0)
   local from, to = vim.fn.line("v"), vim.fn.line(".")
   if from > to then
@@ -221,13 +246,13 @@ function M.send_selection()
   end
   vim.cmd.normal({ "\27", bang = true }) -- leave visual mode
   if file == "" or vim.bo.buftype ~= "" then
-    M.toggle() -- nothing to reference: just open the terminal
+    M.toggle(call) -- nothing to reference: just open the terminal
     return
   end
 
   local buf = vim.api.nvim_get_current_buf()
   local ref = M.reference(file, from, to) .. " "
-  local term, created = M.toggle()
+  local term, created = M.toggle(call)
   if not term then
     return
   end

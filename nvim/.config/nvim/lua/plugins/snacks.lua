@@ -206,7 +206,7 @@ return {
       "<C-/>",
       function()
         -- only closes: the Claude Code terminal (through claude.nvim) or the snacks terminal you're in.
-        -- outside a terminal it does nothing; <leader>t opens the shell, <leader>cc Claude Code
+        -- outside a terminal it does nothing; <leader>t opens the shell, <leader>cc or <leader>co Claude Code
         if vim.bo.buftype ~= "terminal" then
           return
         end

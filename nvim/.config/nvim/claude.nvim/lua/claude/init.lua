@@ -24,16 +24,18 @@ local function ensure_setup()
   end
 end
 
---- show or hide the Claude Code terminal
-function M.toggle()
+--- show or hide the Claude Code terminal. Shown at the other position, it moves there (same session)
+---@param opts? { position?: "bottom"|"current" } position: for this call, instead of terminal.position
+function M.toggle(opts)
   ensure_setup()
-  return require("claude.terminal").toggle()
+  return require("claude.terminal").toggle(opts)
 end
 
 --- open the terminal and type a reference to the selected lines, e.g. "@lua/foo.lua#L10-20 "
-function M.send_selection()
+---@param opts? { position?: "bottom"|"current" } see toggle()
+function M.send_selection(opts)
   ensure_setup()
-  return require("claude.terminal").send_selection()
+  return require("claude.terminal").send_selection(opts)
 end
 
 --- whether a buffer is the Claude Code terminal

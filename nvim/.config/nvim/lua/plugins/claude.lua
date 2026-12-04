@@ -12,16 +12,20 @@ return {
       -- (see redraw_on_show)
       -- auto mode: Claude decides which actions are safe enough to run without asking
       permission_mode = "auto",
-      -- "bottom": a split across the bottom, height a fraction of the editor (0.45 = 45%);
-      -- "current": in place of the current buffer, like a new window
+      -- the default position (the keys below pass their own): "bottom", a split across the bottom, height
+      -- a fraction of the editor (0.45 = 45%); "current", in place of the current buffer, like a new window
       position = "bottom",
       height = 0.45,
     },
   },
+  -- <leader>cc: Claude Code in place of the current buffer, like a new window; <leader>co: in the bottom
+  -- split. Same session either way: the other key moves it. On a selection: open Claude with a reference to
+  -- the lines (@file#L10-20), highlighted green until Claude has answered the next prompt or the terminal
+  -- is toggled
   keys = {
-    { "<leader>cc", function() require("claude").toggle() end, desc = "Open Claude Code", mode = "n" },
-    -- on a selection: open Claude with a reference to the lines (@file#L10-20), highlighted green until
-    -- Claude has answered the next prompt or the terminal is toggled
-    { "<leader>cc", function() require("claude").send_selection() end, desc = "Ask Claude Code about selection", mode = "x" },
+    { "<leader>cc", function() require("claude").toggle({ position = "current" }) end, desc = "Open Claude Code (window)", mode = "n" },
+    { "<leader>cc", function() require("claude").send_selection({ position = "current" }) end, desc = "Ask Claude Code about selection (window)", mode = "x" },
+    { "<leader>co", function() require("claude").toggle({ position = "bottom" }) end, desc = "Open Claude Code (bottom split)", mode = "n" },
+    { "<leader>co", function() require("claude").send_selection({ position = "bottom" }) end, desc = "Ask Claude Code about selection (bottom split)", mode = "x" },
   },
 }

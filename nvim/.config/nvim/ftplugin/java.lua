@@ -40,4 +40,4 @@ end
 
 require("jdtls").start_or_attach(config)
 
-vim.keymap.set("n", "<leader>co", require("jdtls").organize_imports, { buffer = 0, desc = "Organize Imports" })
+vim.keymap.set("n", "<leader>ci", require("jdtls").organize_imports, { buffer = 0, desc = "Organize Imports" })
