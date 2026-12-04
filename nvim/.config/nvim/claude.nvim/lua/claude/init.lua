@@ -19,18 +19,6 @@ function M.setup(opts)
     group = vim.api.nvim_create_augroup("claude_highlights", { clear = true }),
     callback = edit.define_highlight,
   })
-  -- map terminal.close_keys in the Claude terminal's buffer when it starts
-  vim.api.nvim_create_autocmd("TermOpen", {
-    group = vim.api.nvim_create_augroup("claude_terminal_keys", { clear = true }),
-    callback = function(ev)
-      if not require("claude.terminal").is_terminal(ev.buf) then
-        return
-      end
-      for _, key in ipairs(config.options.terminal.close_keys or {}) do
-        vim.keymap.set({ "t", "n" }, key, M.toggle, { buffer = ev.buf, desc = "Close Claude Code" })
-      end
-    end,
-  })
 end
 
 -- calling a function before setup() uses the defaults

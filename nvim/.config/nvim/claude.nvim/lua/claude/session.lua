@@ -2,10 +2,11 @@
 -- /rename sets) and "status"
 local M = {}
 
-local sessions_dir = vim.fn.expand("~/.claude/sessions/")
+-- where Claude Code keeps them (a field so tests can point it elsewhere)
+M.dir = vim.fn.expand("~/.claude/sessions/")
 
 local function read(pid)
-  local fd = pid and io.open(sessions_dir .. pid .. ".json", "r")
+  local fd = pid and io.open(M.dir .. pid .. ".json", "r")
   if not fd then
     return nil
   end

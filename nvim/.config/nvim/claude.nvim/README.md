@@ -45,7 +45,9 @@ Defaults (see `lua/claude/config.lua`):
     cmd = "claude",
     args = {},          -- e.g. { "--settings", '{"tui":"default"}' }
     continue = true,    -- continue the most recent conversation
-    toggle = nil,       -- function(cmd) -> terminal, created; nil uses snacks.nvim's terminal
+    position = "bottom", -- "bottom": a split across the bottom; "current": in place of the current buffer
+    height = 0.3,       -- "bottom" only: fraction of the editor (0.3 = 30%) or a number of lines
+    toggle = nil,       -- function(cmd) -> terminal, created, for full control (overrides position/height)
     close_keys = {},    -- keys that close the terminal, e.g. { "<Esc>" }; Claude no longer receives them
   },
   edit = {
@@ -82,3 +84,16 @@ Defaults (see `lua/claude/config.lua`):
 | Group | |
 |---|---|
 | `ClaudeEditLines` | Lines being changed by `edit()`. Defaults to `DiagnosticInfo`'s color blended into the background |
+
+## Tests
+
+From the plugin folder:
+
+```sh
+nvim --headless --clean -l tests/run.lua           # everything
+nvim --headless --clean -l tests/run.lua "edit_spec" # tests whose "file: name" contains the text
+```
+
+The tests run against a clean Neovim with snacks.nvim's defaults, found at `$SNACKS_PATH` or where
+lazy.nvim installs it. They never run Claude Code: the terminal runs `cat`, and edits run
+`tests/fixtures/fake-claude`.

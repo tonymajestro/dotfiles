@@ -13,18 +13,66 @@ function M.cmd()
   return opts.continue and ("%s --continue || %s"):format(base, base) or base
 end
 
+-- position = "bottom": a snacks split, which toggles on its own
+local function toggle_bottom(cmd)
+  local term, created = Snacks.terminal.get(cmd, { win = { position = "bottom", height = config.options.terminal.height } })
+  if term and not created then
+    term:toggle()
+  end
+  return term, created
+end
+
+-- position = "current": snacks can't hide a terminal that fills the current window (there's no other
+-- window to fall back to), so closing switches the window back to the buffer the terminal replaced.
+-- detach first, the way Snacks.win:hide() does without closing the window: otherwise snacks sees
+-- another buffer opening in "its" window, closes the window and reopens that buffer in a new one
+local function toggle_current(cmd)
+  local term = Snacks.terminal.get(cmd, { create = false })
+  if term and term:buf_valid() and term.buf == vim.api.nvim_get_current_buf() then
+    if term.augroup then
+      pcall(vim.api.nvim_del_augroup_by_id, term.augroup)
+      term.augroup = nil
+    end
+    term.win, term.closed = nil, true
+    local ret = vim.w.claude_return
+    if ret and vim.api.nvim_buf_is_valid(ret.buf) then
+      vim.cmd.buffer(ret.buf)
+      vim.fn.winrestview(ret.view)
+    else
+      local alt = vim.fn.bufnr("#")
+      vim.cmd(alt > 0 and vim.fn.buflisted(alt) == 1 and ("buffer " .. alt) or "bprevious")
+    end
+    return nil
+  end
+  vim.w.claude_return = { buf = vim.api.nvim_get_current_buf(), view = vim.fn.winsaveview() }
+  local created
+  term, created = Snacks.terminal.get(cmd, { win = { position = "current" } })
+  if term and not created then
+    term:show()
+  end
+  return term, created
+end
+
 --- show or hide the terminal
 ---@return snacks.win? terminal the terminal, when it was shown
 ---@return boolean? created whether it was just started
 function M.toggle()
   local cmd = M.cmd()
-  local toggle = config.options.terminal.toggle
-  if toggle then
-    return toggle(cmd)
+  local opts = config.options.terminal
+  local term, created
+  if opts.toggle then
+    term, created = opts.toggle(cmd)
+  elseif opts.position == "current" then
+    term, created = toggle_current(cmd)
+  else
+    term, created = toggle_bottom(cmd)
   end
-  local term, created = Snacks.terminal.get(cmd)
-  if term and not created then
-    term:toggle()
+  -- map terminal.close_keys in the terminal's buffer each time it's shown: snacks sets its own buffer
+  -- keymaps on every show (including <Esc> in terminal mode), which would replace them
+  if term and term.buf and vim.api.nvim_buf_is_valid(term.buf) and vim.api.nvim_get_current_buf() == term.buf then
+    for _, key in ipairs(config.options.terminal.close_keys or {}) do
+      vim.keymap.set({ "t", "n" }, key, M.toggle, { buffer = term.buf, desc = "Close Claude Code" })
+    end
   end
   return term, created
 end

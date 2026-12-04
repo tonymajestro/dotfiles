@@ -9,8 +9,14 @@ local defaults = {
     args = {},
     -- continue the most recent conversation in the working directory (falls back to a new one)
     continue = true,
+    -- where the terminal opens: "bottom", a split across the bottom of the editor, or "current", in
+    -- place of the current window's buffer
+    position = "bottom",
+    -- "bottom" only: the split's height, as a fraction of the editor (0.3 = 30%) or a number of lines
+    height = 0.3,
     -- function(cmd: string): (terminal: snacks.win?, created: boolean?) that shows or hides the
-    -- terminal running cmd. nil uses snacks.nvim's terminal
+    -- terminal running cmd, for full control over the window. Overrides position and height.
+    -- nil uses snacks.nvim's terminal
     toggle = nil,
     -- keys that close the terminal, mapped in its buffer in terminal and normal mode, e.g. { "<Esc>" }.
     -- Claude no longer receives them: <Esc> interrupts Claude and closes its menus (<C-c> also interrupts)

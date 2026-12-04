@@ -10,7 +10,8 @@ return {
       -- own scrollback, so the terminal buffer would hold just the current screen and <C-u>, search and
       -- yank couldn't reach earlier output
       args = { "--settings", '{"tui":"default"}' },
-      -- open in the current window like the shell terminal, switching between them (config/terminal.lua)
+      -- open in the current window like the shell terminal, switching between them (config/terminal.lua).
+      -- this overrides the plugin's position option; without it, position = "current" is the closest
       toggle = function(cmd)
         return require("config.terminal").toggle(cmd)
       end,

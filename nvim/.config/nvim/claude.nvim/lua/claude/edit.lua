@@ -152,11 +152,12 @@ function M.edit()
     win_opts = { relative = "editor", row = -below, col = 0, width = vim.o.columns - 2 }
     remove_space = function() end
   else
-    -- snacks' input style opens above the cursor; line it up with the start of the line
+    -- just above the cursor line (its 3 rows end on the row above it), lined up with the start of
+    -- the line. set relative = "cursor" here rather than relying on the user's snacks input style
     local textoff = vim.fn.getwininfo(win)[1].textoff
     local width = math.max(math.min(input_opts.max_width, vim.api.nvim_win_get_width(win) - textoff - 4),
       input_opts.min_width)
-    win_opts = { col = -(vim.fn.wincol() - 1 - textoff) - 1, width = width }
+    win_opts = { relative = "cursor", row = -3, col = -(vim.fn.wincol() - 1 - textoff) - 1, width = width }
     remove_space = make_space(buf, win, 3 + input_opts.padding) -- the input is 3 rows with its border
   end
   local unhighlight = highlight(buf, from, to)
