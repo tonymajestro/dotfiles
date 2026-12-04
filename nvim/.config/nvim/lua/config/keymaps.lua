@@ -68,3 +68,20 @@ vim.keymap.set("n", "<leader>cl",
     end
   end,
   { desc = "Open quickfix list" })
+
+-- restart Neovim (:restart, Neovim 0.12+): saves the session, quits and reopens it. Refuses while files
+-- have unsaved changes; otherwise quits with qall! so running terminal jobs (e.g. Claude Code) don't
+-- block it. They're closed and come back when toggled again
+vim.keymap.set("n", "<leader>r", function()
+  local unsaved = vim.tbl_filter(function(b)
+    return vim.bo[b].modified and vim.bo[b].buftype == "" and vim.api.nvim_buf_get_name(b) ~= ""
+  end, vim.api.nvim_list_bufs())
+  if #unsaved > 0 then
+    local names = vim.tbl_map(function(b)
+      return vim.fn.fnamemodify(vim.api.nvim_buf_get_name(b), ":.")
+    end, unsaved)
+    vim.notify("Save first, unsaved changes in: " .. table.concat(names, ", "), vim.log.levels.WARN)
+    return
+  end
+  vim.cmd("restart +qall!")
+end, { desc = "Restart Neovim" })
