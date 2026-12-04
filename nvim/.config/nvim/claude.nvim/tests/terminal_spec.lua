@@ -19,17 +19,18 @@ end
 local function press_in_terminal(key)
   vim.cmd("startinsert")
   T.keys(key)
-  vim.wait(100)
+  vim.wait(30)
 end
 
--- open and close with <Esc> (a close key) three times
-local function close_keys_test(position)
-  setup({ position = position, close_keys = { "<Esc>" } })
+-- open and close with key (a close key) three times
+local function close_keys_test(position, key)
+  key = key or "<Esc>"
+  setup({ position = position, close_keys = { key } })
   local path = T.open_file()
   for round = 1, 3 do
     open()
-    T.eq(vim.fn.maparg("<Esc>", "t", false, true).desc, "Close Claude Code", "<Esc> mapping, round " .. round)
-    press_in_terminal("<Esc>")
+    T.eq(vim.fn.maparg(key, "t", false, true).desc, "Close Claude Code", key .. " mapping, round " .. round)
+    press_in_terminal(key)
     T.eq(vim.api.nvim_buf_get_name(0), path, "back on the file, round " .. round)
   end
 end
@@ -39,6 +40,11 @@ return {
     claude.setup({ terminal = { cmd = "claude", args = { "--settings", '{"tui":"default"}' } } })
     local base = "claude " .. vim.fn.shellescape("--settings") .. " " .. vim.fn.shellescape('{"tui":"default"}')
     T.eq(terminal.cmd(), base .. " --continue || " .. base, "cmd")
+  end },
+
+  { "cmd adds the permission mode", function()
+    claude.setup({ terminal = { cmd = "claude", continue = false, permission_mode = "auto" } })
+    T.eq(terminal.cmd(), "claude " .. vim.fn.shellescape("--permission-mode") .. " " .. vim.fn.shellescape("auto"), "cmd")
   end },
 
   { "cmd without continue", function()
@@ -100,6 +106,13 @@ return {
 
   { "close_keys close the current-window terminal every time it's shown", function()
     close_keys_test("current")
+  end },
+
+  { "close_keys can be a double <Esc>, and a single <Esc> doesn't close", function()
+    close_keys_test("bottom", "<Esc><Esc>")
+    open()
+    press_in_terminal("<Esc>")
+    T.eq(vim.bo.buftype, "terminal", "still in the terminal after one <Esc>")
   end },
 
   { "a custom toggle gets the command", function()

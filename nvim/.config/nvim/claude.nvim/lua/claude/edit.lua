@@ -1,5 +1,6 @@
--- ask Claude to change lines without leaving the file: a short-lived Claude Code process on a fast
--- model reads and edits the file, which reloads when it's done
+-- ask Claude to change lines without leaving the file. Depending on edit.mode, a short-lived Claude
+-- Code process on a fast model makes the change ("oneshot"), or the interactive session has a subagent
+-- make it ("session"); the file reloads when it's done
 local config = require("claude.config")
 
 local M = {}
@@ -129,6 +130,73 @@ local function run(cwd, path, lines, request, done)
   end))
 end
 
+local function fail(msg)
+  vim.notify(msg, vim.log.levels.ERROR, { title = "Claude" })
+end
+
+local FAILED = "NVIM_EDIT_FAILED"
+local count = 0
+
+-- edit.mode = "session": type the request into the terminal's session and watch the session's status
+-- until it's answered. calls done() before reloading the file
+local function run_session(file, lines, request, done)
+  local opts = config.options.edit
+  local terminal, session = require("claude.terminal"), require("claude.session")
+  count = count + 1
+  -- unique across Neovim restarts too: --continue brings back earlier conversations
+  local tag = ("[nvim-edit %x%d]"):format(os.time(), count)
+  local path = vim.fs.relpath(vim.fn.getcwd(), file) or file
+  local text = (tag .. " " .. opts.session_prompt:format(path, lines, request, opts.model)):gsub("[\r\n]+", " ")
+
+  terminal.ensure(function(term)
+    terminal.send_line(term, text)
+    local started, busy, idle_since = vim.uv.now(), false, nil
+    local timer = assert(vim.uv.new_timer())
+    local function finish(err)
+      timer:close()
+      done()
+      vim.cmd.checktime()
+      if err then
+        fail(err)
+      end
+    end
+    timer:start(100, 150, vim.schedule_wrap(function()
+      if timer:is_closing() then
+        return
+      end
+      if not vim.api.nvim_buf_is_valid(term.buf) then
+        return finish("Claude failed: the Claude Code terminal closed")
+      end
+      local s = session.get(term.buf)
+      if s and s.status == "waiting" then
+        -- a question or permission prompt nobody can see: dismiss it, so the session isn't left stuck
+        vim.api.nvim_chan_send(vim.bo[term.buf].channel, "\27")
+        local what = type(s.waitingFor) == "string" and (" (" .. s.waitingFor .. ")") or ""
+        return finish("Claude failed: it stopped to ask for input or permission" .. what
+          .. ". Open the terminal to make this change there")
+      end
+      busy = busy or (s and s.status == "busy") or false
+      if s and s.status == "idle" then
+        local reply = session.reply(s, tag)
+        if reply then
+          local reason = reply:match(FAILED .. ":?%s*(.*)")
+          return finish(reason and ("Claude failed: " .. vim.trim(reason)) or nil)
+        end
+        -- answered but the reply isn't in the transcript: finish anyway once the session's been idle a while
+        idle_since = idle_since or vim.uv.now()
+        if busy and vim.uv.now() - idle_since > 3000 then
+          return finish()
+        end
+      else
+        idle_since = nil
+      end
+      if vim.uv.now() - started > opts.timeout * 1000 then
+        finish("Claude failed: no answer after " .. opts.timeout .. " seconds")
+      end
+    end))
+  end)
+end
+
 --- ask Claude to change the current line (normal mode) or the selected lines (visual mode). An input
 --- opens above them; the file is saved first, since Claude reads it from disk
 function M.edit()
@@ -166,7 +234,7 @@ function M.edit()
   local submitted = false
   local input = Snacks.input({ prompt = input_opts.title, win = win_opts }, function(request)
     remove_space()
-    if not request or vim.trim(request) == "" then
+    if not request or vim.trim(request) == "" or not vim.api.nvim_buf_is_valid(buf) then
       unhighlight()
       return
     end
@@ -176,7 +244,11 @@ function M.edit()
         vim.cmd("silent update")
       end)
     end
-    run(cwd, path, lines, request, unhighlight)
+    if config.options.edit.mode == "session" then
+      run_session(file, lines, request, unhighlight)
+    else
+      run(cwd, path, lines, request, unhighlight)
+    end
   end)
   -- clean up too if the input closes some other way (without calling back)
   if input and input.win then

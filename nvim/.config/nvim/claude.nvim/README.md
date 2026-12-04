@@ -7,8 +7,10 @@ Claude Code in Neovim:
 - **Send selection**: open the session with a reference to the selected lines, like `@lua/foo.lua#L10-20`,
   typed into Claude's prompt.
 - **Edit in place**: ask Claude to change the current line or a selection without leaving the file. An
-  input opens above the lines; a short-lived Claude Code process on a fast model makes the change, and
-  the file reloads when it's done.
+  input opens above the lines (or across the bottom of the screen), and the file reloads when the change
+  is done. Either a short-lived Claude Code process on a fast model makes the change (quick, but it knows
+  nothing of your conversation), or your terminal session does, through a subagent on a fast model, with
+  the conversation's context and without the terminal showing.
 
 ## Requirements
 
@@ -44,17 +46,21 @@ Defaults (see `lua/claude/config.lua`):
   terminal = {
     cmd = "claude",
     args = {},          -- e.g. { "--settings", '{"tui":"default"}' }
+    permission_mode = nil, -- --permission-mode for the session, e.g. "auto"
     continue = true,    -- continue the most recent conversation
     position = "bottom", -- "bottom": a split across the bottom; "current": in place of the current buffer
     height = 0.3,       -- "bottom" only: fraction of the editor (0.3 = 30%) or a number of lines
     toggle = nil,       -- function(cmd) -> terminal, created, for full control (overrides position/height)
-    close_keys = {},    -- keys that close the terminal, e.g. { "<Esc>" }; Claude no longer receives them
+    close_keys = {},    -- keys that close the terminal, e.g. { "<Esc><Esc>" }; Claude no longer receives them
   },
   edit = {
-    model = "haiku",
-    tools = "Read,Edit",
-    args = { "--no-session-persistence", "--strict-mcp-config", "--disable-slash-commands" },
-    prompt = "...",     -- string.format template: path, lines, request
+    mode = "oneshot",   -- "oneshot": a short-lived process; "session": the terminal's session (see below)
+    model = "haiku",    -- the oneshot process's model, or the session's subagent's
+    tools = "Read,Edit", -- "oneshot" only
+    timeout = 300,      -- "session" only: seconds to wait for the change
+    session_prompt = "...", -- "session" only: string.format template: path, lines, request, model
+    args = { "--no-session-persistence", "--strict-mcp-config", "--disable-slash-commands" }, -- "oneshot" only
+    prompt = "...",     -- "oneshot" only: string.format template: path, lines, request
     input = {
       title = "claude",
       position = "line", -- "line": above the lines being changed; "bottom": across the bottom of the screen
@@ -66,6 +72,27 @@ Defaults (see `lua/claude/config.lua`):
   },
 }
 ```
+
+### Edits through the session
+
+With `edit.mode = "session"`, `edit()` types the request into the terminal's session, tagged
+`[nvim-edit <id>]`, while the terminal stays hidden. If no session is running it starts one: the
+terminal shows for a moment, since snacks.nvim shows a terminal it starts. The message asks Claude to
+have a subagent on `edit.model` make the change. The instructions travel with each message rather than
+in the system prompt, because a continued conversation keeps the system prompt it started with.
+
+Nobody can answer the session while its terminal is hidden, so the edit fails with an error instead of
+waiting:
+
+- Claude replies `NVIM_EDIT_FAILED: <reason>` when it would have to ask you something or needs a
+  permission it doesn't have. The reason is shown.
+- When the session stops for a question or a permission prompt anyway, the prompt is dismissed with
+  `<Esc>`, so the session isn't left stuck.
+- After `edit.timeout` seconds without an answer.
+
+Start the session in a mode that doesn't stop to ask for edits, e.g. `terminal.permission_mode = "auto"`.
+It watches the session's status in `~/.claude/sessions/` and reads the reply from the conversation's
+transcript in `~/.claude/projects/`.
 
 ## API
 
@@ -95,5 +122,6 @@ nvim --headless --clean -l tests/run.lua "edit_spec" # tests whose "file: name" 
 ```
 
 The tests run against a clean Neovim with snacks.nvim's defaults, found at `$SNACKS_PATH` or where
-lazy.nvim installs it. They never run Claude Code: the terminal runs `cat`, and edits run
-`tests/fixtures/fake-claude`.
+lazy.nvim installs it. They never run Claude Code: the terminal runs `cat`, edits run
+`tests/fixtures/fake-claude`, and session edits go to `tests/fixtures/fake-claude-session`. A test that
+runs longer than `$TEST_LIMIT_MS` (default 5000) fails and stops the run.

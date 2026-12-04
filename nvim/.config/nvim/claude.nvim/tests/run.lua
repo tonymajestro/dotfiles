@@ -3,7 +3,8 @@
 --   nvim --headless --clean -l tests/run.lua [pattern]
 --
 -- Runs every tests/*_spec.lua (or only the tests whose "file: name" contains pattern) against a clean
--- Neovim with snacks.nvim's defaults. snacks.nvim is found at $SNACKS_PATH, or where lazy.nvim installs it.
+-- Neovim with snacks.nvim's defaults. A test taking longer than $TEST_LIMIT_MS (default 5000) fails and
+-- stops the run (exit code 137), which is the only way out of a test that hangs. snacks.nvim is found at $SNACKS_PATH, or where lazy.nvim installs it.
 -- Claude Code itself is never run: tests use `cat` for the terminal and tests/fixtures/fake-claude for edits.
 
 local root = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h:h")
@@ -16,6 +17,8 @@ vim.opt.rtp:prepend(snacks_path)
 vim.opt.rtp:prepend(root)
 vim.o.columns, vim.o.lines = 100, 40
 vim.o.swapfile = false
+vim.o.showmode = false -- headless Neovim would print "-- INSERT --" among the results
+local limit = tonumber(os.getenv("TEST_LIMIT_MS")) or 5000
 -- auto_close off: tests stop terminals between cases, which snacks would report as errors
 require("snacks").setup({ input = { enabled = true }, terminal = { auto_close = false } })
 
@@ -122,10 +125,43 @@ local function reset()
   vim.w.claude_return = nil
   vim.wait(50) -- let callbacks snacks scheduled for the deleted terminals run now, not mid-test
   require("claude").setup({ terminal = { cmd = "cat", continue = false } })
+  -- the test programs start at once and don't take enter as part of a paste: no need to wait as for Claude
+  require("claude.terminal").timing = { idle = 100, enter = 20 }
 end
 
-local pattern = _G.arg and _G.arg[1]
+-- the watchdog: a thread that kills this process when a test runs past the limit. a thread rather
+-- than a timer, because a test can block Neovim's event loop (and so any timer) outright. the current
+-- test and its deadline go to a file the thread reads
+local watch_file = T.tmp .. "/watchdog"
 local passed, failed = 0, {}
+local function watch(label)
+  local fd = assert(io.open(watch_file, "w"))
+  if label then
+    fd:write(("%d\t%s\t%d passed, %d failed"):format(vim.uv.hrtime() + limit * 1e6, label, passed, #failed + 1))
+  end
+  fd:close()
+end
+watch(nil)
+vim.uv.new_thread(function(pid, path, limit_ms)
+  local uv = vim and vim.uv or require("luv")
+  while true do
+    uv.sleep(100)
+    local fd = io.open(path, "r")
+    if not fd then
+      return
+    end
+    local deadline, label, counts = (fd:read("*a") or ""):match("^(%d+)\t(.-)\t(.*)$")
+    fd:close()
+    if deadline and uv.hrtime() > tonumber(deadline) then
+      io.stdout:write(("  FAIL  %s\n        took longer than %d ms: stopping\n\n%s\n"):format(label, limit_ms, counts))
+      io.stdout:flush()
+      uv.kill(pid, "sigkill")
+      return
+    end
+  end
+end, vim.uv.os_getpid(), watch_file, limit)
+
+local pattern = _G.arg and _G.arg[1]
 local specs = vim.fn.glob(root .. "/tests/*_spec.lua", false, true)
 table.sort(specs)
 for _, file in ipairs(specs) do
@@ -133,11 +169,15 @@ for _, file in ipairs(specs) do
   for _, case in ipairs(dofile(file)) do
     local label = name .. ": " .. case[1]
     if not pattern or label:find(pattern, 1, true) then
+      watch(label)
       reset()
+      local started = vim.uv.hrtime()
       local ok, err = xpcall(case[2], debug.traceback)
+      watch(nil)
+      local ms = math.floor((vim.uv.hrtime() - started) / 1e6)
       if ok then
         passed = passed + 1
-        io.stdout:write("  ok    " .. label .. "\n")
+        io.stdout:write(("  ok    %s (%d ms)\n"):format(label, ms))
       else
         failed[#failed + 1] = label
         io.stdout:write("  FAIL  " .. label .. "\n" .. err:gsub("\n", "\n        ") .. "\n")

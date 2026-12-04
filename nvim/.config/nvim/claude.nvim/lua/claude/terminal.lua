@@ -3,11 +3,19 @@ local config = require("claude.config")
 
 local M = {}
 
+-- milliseconds: how long a just-started program's output must stay unchanged before keys are sent to
+-- it, and how long after typed text enter follows (a field so tests can shorten them)
+M.timing = { idle = 500, enter = 200 }
+
 --- the shell command that starts the session
 ---@return string
 function M.cmd()
   local opts = config.options.terminal
-  local args = vim.tbl_map(vim.fn.shellescape, opts.args or {})
+  local args = vim.list_extend({}, opts.args or {})
+  if opts.permission_mode then
+    vim.list_extend(args, { "--permission-mode", opts.permission_mode })
+  end
+  args = vim.tbl_map(vim.fn.shellescape, args)
   local base = vim.trim(opts.cmd .. " " .. table.concat(args, " "))
   -- --continue fails when there's no conversation to continue: start a new one then
   return opts.continue and ("%s --continue || %s"):format(base, base) or base
@@ -97,13 +105,53 @@ local function when_idle(buf, fn)
     local t = vim.api.nvim_buf_is_valid(buf) and vim.api.nvim_buf_get_changedtick(buf) or tick
     idle = t == tick and idle + 100 or 0
     tick = t
-    if idle >= 500 or waited >= 15000 or not vim.api.nvim_buf_is_valid(buf) then
+    if idle >= M.timing.idle or waited >= 15000 or not vim.api.nvim_buf_is_valid(buf) then
       timer:close()
       if vim.api.nvim_buf_is_valid(buf) then
         fn()
       end
     end
   end))
+end
+
+--- the running terminal, or nil
+---@return snacks.win?
+function M.get()
+  local term = Snacks.terminal.get(M.cmd(), { create = false })
+  return term and term:buf_valid() and term or nil
+end
+
+--- call fn(term) with the running terminal, starting it if needed. A terminal that has to be started
+--- is shown (snacks always shows a terminal it starts) and hidden again at once; fn runs when the
+--- program is ready for input
+---@param fn fun(term: snacks.win)
+function M.ensure(fn)
+  local term = M.get()
+  if term then
+    return fn(term)
+  end
+  term = M.toggle()
+  if not term then
+    return
+  end
+  if vim.api.nvim_get_current_buf() == term.buf then
+    M.toggle()
+  end
+  when_idle(term.buf, function()
+    fn(term)
+  end)
+end
+
+--- type a line into the terminal and press enter. Enter goes separately, a moment later: arriving
+--- with the text, Claude Code would take it as part of a paste rather than a submit
+function M.send_line(term, text)
+  local chan = vim.bo[term.buf].channel
+  vim.api.nvim_chan_send(chan, text)
+  vim.defer_fn(function()
+    if vim.api.nvim_buf_is_valid(term.buf) then
+      vim.api.nvim_chan_send(chan, "\r")
+    end
+  end, M.timing.enter)
 end
 
 --- a reference Claude Code understands, e.g. "@lua/foo.lua#L10-20"

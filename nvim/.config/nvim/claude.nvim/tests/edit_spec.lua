@@ -161,7 +161,7 @@ return {
     local buf = vim.api.nvim_get_current_buf()
     open_input()
     submit("")
-    vim.wait(300)
+    vim.wait(50)
     T.eq(#vim.fn.readfile(path), 10, "file unchanged")
     T.eq(marks(buf, ns_lines), 0, "highlight cleared")
   end },
