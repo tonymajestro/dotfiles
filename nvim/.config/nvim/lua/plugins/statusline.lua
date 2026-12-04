@@ -3,50 +3,9 @@ local function in_claude()
   return vim.bo.buftype == "terminal" and vim.api.nvim_buf_get_name(0):match("//%d+:claude") ~= nil
 end
 
--- the name of the Claude Code session running in the current terminal buffer, or nil when unknown.
--- Claude Code writes each running session to ~/.claude/sessions/<pid>.json (its "name" field is what
--- /rename sets). the terminal's job is a shell ("claude --continue || claude"), so claude is its child
-local sessions_dir = vim.fn.expand("~/.claude/sessions/")
-
-local function read_session(pid)
-  local fd = pid and io.open(sessions_dir .. pid .. ".json", "r")
-  if not fd then
-    return nil
-  end
-  local ok, data = pcall(vim.json.decode, fd:read("*a"))
-  fd:close()
-  return ok and type(data) == "table" and data or nil
-end
-
+-- the name of the Claude Code session running in the current terminal buffer, or nil when unknown
 local function claude_session_name()
-  local b = vim.b
-  local session = read_session(b.claude_pid)
-  if not session then
-    -- look the process up again, at most every 2 seconds (claude may still be starting, or was restarted)
-    local now = vim.uv.now()
-    if b.claude_pid_checked and now - b.claude_pid_checked < 2000 then
-      return nil
-    end
-    b.claude_pid_checked = now
-    local job = b.terminal_job_pid
-    if not job then
-      return nil
-    end
-    local pids = { job }
-    for _, line in ipairs(vim.fn.systemlist({ "ps", "-A", "-o", "pid=,ppid=" })) do
-      local pid, ppid = line:match("(%d+)%s+(%d+)")
-      if tonumber(ppid) == job then
-        pids[#pids + 1] = tonumber(pid)
-      end
-    end
-    for _, pid in ipairs(pids) do
-      session = read_session(pid)
-      if session then
-        b.claude_pid = pid
-        break
-      end
-    end
-  end
+  local session = require("config.claude").session(0)
   return session and session.name ~= "" and session.name or nil
 end
 

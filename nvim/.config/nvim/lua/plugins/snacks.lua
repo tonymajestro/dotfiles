@@ -184,6 +184,7 @@ return {
     { "<C-/>",      function() require("config.terminal").toggle() end,     desc = "Toggle Terminal",                 mode = { "n", "t" } },
     { "<C-'>",      function() require("config.claude").toggle() end,       desc = "Toggle Claude Code",              mode = { "n", "t" } },
     { "<C-'>",      function() require("config.claude").send_selection() end, desc = "Ask Claude Code about selection", mode = "x" },
+    { "<leader>cc", function() require("config.claude").edit() end,         desc = "Ask Claude to change line/selection", mode = { "n", "x" } },
     { "gd",         function() Snacks.picker.lsp_definitions() end,     desc = "Goto Definition" },
     { "gD",         function() Snacks.picker.lsp_declarations() end,    desc = "Goto Declaration" },
     { "gI",         function() Snacks.picker.lsp_implementations() end, desc = "Goto Implementation" },
