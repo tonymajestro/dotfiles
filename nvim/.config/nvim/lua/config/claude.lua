@@ -2,8 +2,12 @@ local terminal = require("config.terminal")
 
 local M = {}
 
--- continue the most recent conversation in this directory; start a new one if there is none to continue
-local CMD = "claude --continue || claude"
+-- continue the most recent conversation in this directory; start a new one if there is none to continue.
+-- The classic renderer (tui = "default") overrides a "fullscreen" user setting here only: fullscreen draws
+-- on the alternate screen and keeps its own scrollback, so the terminal buffer would hold just the current
+-- screen and <C-u>, search and yank couldn't reach earlier output
+local SETTINGS = [[--settings '{"tui":"default"}']]
+local CMD = ("claude %s --continue || claude %s"):format(SETTINGS, SETTINGS)
 
 -- toggle the Claude Code terminal
 function M.toggle()
