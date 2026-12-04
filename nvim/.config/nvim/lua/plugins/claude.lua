@@ -21,7 +21,9 @@ return {
     edit = {
       -- the input box (<leader>co, <leader>cc on a selection) runs a short-lived haiku process: a few
       -- seconds per edit, without the conversation's context
-      input = { position = "bottom" }, -- the <leader>co input opens across the bottom of the screen
+      -- the input opens just above the line, or the selection's first line ("bottom": across the bottom
+      -- of the screen)
+      input = { position = "line" },
     },
   },
   keys = {
