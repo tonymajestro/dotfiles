@@ -5,7 +5,7 @@
 -- Runs every tests/*_spec.lua (or only the tests whose "file: name" contains pattern) against a clean
 -- Neovim with snacks.nvim's defaults. A test taking longer than $TEST_LIMIT_MS (default 5000) fails and
 -- stops the run (exit code 137), which is the only way out of a test that hangs. snacks.nvim is found at $SNACKS_PATH, or where lazy.nvim installs it.
--- Claude Code itself is never run: tests use `cat` for the terminal and tests/fixtures/fake-claude for edits.
+-- Claude Code itself is never run: tests use `cat` for the terminal.
 
 local root = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h:h")
 local snacks_path = os.getenv("SNACKS_PATH") or (vim.fn.stdpath("data") .. "/lazy/snacks.nvim")
@@ -20,13 +20,12 @@ vim.o.swapfile = false
 vim.o.showmode = false -- headless Neovim would print "-- INSERT --" among the results
 local limit = tonumber(os.getenv("TEST_LIMIT_MS")) or 5000
 -- auto_close off: tests stop terminals between cases, which snacks would report as errors
-require("snacks").setup({ input = { enabled = true }, terminal = { auto_close = false } })
+require("snacks").setup({ terminal = { auto_close = false } })
 
 -- helpers for the specs
 local T = {}
 _G.T = T
 T.root = root
-T.fake_claude = root .. "/tests/fixtures/fake-claude"
 T.tmp = vim.fn.tempname()
 vim.fn.mkdir(T.tmp, "p")
 
@@ -75,36 +74,6 @@ function T.windows()
   end, vim.api.nvim_list_wins())
 end
 
---- the open snacks input window, if any
-function T.input_win()
-  for _, w in ipairs(vim.api.nvim_list_wins()) do
-    if vim.bo[vim.api.nvim_win_get_buf(w)].filetype == "snacks_input" then
-      return w
-    end
-  end
-end
-
---- type text into the open input and submit it. the text is put in the input's buffer directly: the
---- input enters insert mode only once Neovim is idle, so typed keys could arrive in normal mode
-function T.submit(text)
-  local win = T.input_win()
-  T.ok(win, "input open")
-  vim.api.nvim_buf_set_lines(vim.api.nvim_win_get_buf(win), 0, -1, false, { text })
-  vim.api.nvim_set_current_win(win)
-  T.keys("<CR>")
-end
-
---- the top-left screen cell of a floating window's border (0-based); nvim_win_get_position gives this,
---- so its text starts one row and one column further in
-function T.border_pos(win)
-  return vim.api.nvim_win_get_position(win)
-end
-
---- 0-based screen row of a buffer line in a window
-function T.screen_row(win, lnum)
-  return vim.fn.screenpos(win, lnum, 1).row - 1
-end
-
 -- back to a single empty window, no terminals, plugin defaults
 local function reset()
   if vim.fn.mode() ~= "n" then
@@ -123,10 +92,11 @@ local function reset()
     end
   end
   vim.w.claude_return = nil
+  require("claude.terminal").clear_selection()
   vim.wait(50) -- let callbacks snacks scheduled for the deleted terminals run now, not mid-test
   require("claude").setup({ terminal = { cmd = "cat", continue = false } })
   -- the test programs start at once and don't take enter as part of a paste: no need to wait as for Claude
-  require("claude.terminal").timing = { idle = 100 }
+  require("claude.terminal").timing = { idle = 100, redraw = 20, poll = 20, reload = 30 }
 end
 
 -- the watchdog: a thread that kills this process when a test runs past the limit. a thread rather

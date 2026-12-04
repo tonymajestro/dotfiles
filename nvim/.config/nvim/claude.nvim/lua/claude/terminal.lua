@@ -3,9 +3,10 @@ local config = require("claude.config")
 
 local M = {}
 
--- milliseconds a just-started program's output must stay unchanged before keys are sent to it (a field
--- so tests can shorten it)
-M.timing = { idle = 500 }
+-- milliseconds (a field so tests can shorten them): how long a just-started program's output must stay
+-- unchanged before keys are sent to it, and how long after the terminal is shown again redraw_on_show
+-- sends <C-l>
+M.timing = { idle = 500, redraw = 150, poll = 500, reload = 1000 }
 
 --- the shell command that starts the session
 ---@return string
@@ -61,10 +62,88 @@ local function toggle_current(cmd)
   return term, created
 end
 
+-- the highlight send_selection puts on the selected lines, until Claude has answered or the terminal is
+-- toggled
+local ns = vim.api.nvim_create_namespace("claude_selection")
+local watcher ---@type uv.uv_timer_t?
+
+--- remove the selection highlight, and stop watching for Claude's answer
+function M.clear_selection()
+  if watcher and not watcher:is_closing() then
+    watcher:close()
+  end
+  watcher = nil
+  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+    if vim.api.nvim_buf_is_loaded(buf) then
+      vim.api.nvim_buf_clear_namespace(buf, ns, 0, -1)
+    end
+  end
+end
+
+-- highlight lines from..to of buf, until the session in term has gone busy (a prompt was sent) and back to
+-- idle (it's answered), or until clear_selection(). Busy only counts once the session has been idle, so
+-- a task already running when the selection was sent doesn't clear it when it finishes
+local function highlight_selection(buf, from, to, term)
+  M.clear_selection()
+  for lnum = from, to do
+    vim.api.nvim_buf_set_extmark(buf, ns, lnum - 1, 0, { line_hl_group = "ClaudeSelection", priority = 200 })
+  end
+  local session, ready, busy = require("claude.session"), false, false
+  local term_buf = term.buf -- snacks clears term.buf when the terminal is deleted
+  local timer = assert(vim.uv.new_timer())
+  watcher = timer
+  timer:start(M.timing.poll, M.timing.poll, vim.schedule_wrap(function()
+    if timer:is_closing() then
+      return
+    end
+    if not (term_buf and vim.api.nvim_buf_is_valid(term_buf)) then
+      return M.clear_selection()
+    end
+    local status = (session.get(term_buf) or {}).status
+    if status == "idle" then
+      if busy then
+        return M.clear_selection()
+      end
+      ready = true
+    elseif status == "busy" and ready then
+      busy = true
+    end
+  end))
+end
+
+-- terminal.reload: while the terminal's program runs, check open buffers for changes on disk, so files
+-- Claude edits update on screen. Neovim checks on its own only when you enter a window or it regains
+-- focus, which doesn't happen while you type in the terminal. 'autoread' reloads unmodified buffers; a
+-- buffer with unsaved changes gets Neovim's usual prompt instead
+local reloader ---@type uv.uv_timer_t?
+local function watch_files(term)
+  if reloader or not config.options.terminal.reload then
+    return
+  end
+  local buf = term.buf
+  local timer = assert(vim.uv.new_timer())
+  reloader = timer
+  timer:start(M.timing.reload, M.timing.reload, vim.schedule_wrap(function()
+    if timer:is_closing() then
+      return
+    end
+    if not (buf and vim.api.nvim_buf_is_valid(buf)) then
+      timer:close()
+      reloader = nil
+      return
+    end
+    -- not while typing a command or in the command-line window, where a reload prompt would get in the way
+    if vim.fn.mode() ~= "c" and vim.fn.getcmdwintype() == "" then
+      vim.cmd("silent! checktime")
+    end
+  end))
+end
+
 --- show or hide the terminal
 ---@return snacks.win? terminal the terminal, when it was shown
 ---@return boolean? created whether it was just started
 function M.toggle()
+  M.clear_selection()
   local cmd = M.cmd()
   local opts = config.options.terminal
   local term, created
@@ -77,9 +156,23 @@ function M.toggle()
   end
   -- map terminal.close_keys in the terminal's buffer each time it's shown: snacks sets its own buffer
   -- keymaps on every show (including <Esc> in terminal mode), which would replace them
+  if term and term.buf and vim.api.nvim_buf_is_valid(term.buf) then
+    watch_files(term)
+  end
   if term and term.buf and vim.api.nvim_buf_is_valid(term.buf) and vim.api.nvim_get_current_buf() == term.buf then
     for _, key in ipairs(config.options.terminal.close_keys or {}) do
       vim.keymap.set({ "t", "n" }, key, M.toggle, { buffer = term.buf, desc = "Close Claude Code" })
+    end
+    -- shown again after being hidden: Claude Code's classic renderer answers the focus events Neovim sends
+    -- (lost on hide, gained on show) by drawing its prompt a line below its cursor, so what you type lands
+    -- on the line above. <C-l> makes it redraw, keeping what was typed. Sent once the focus event is in
+    if not created and config.options.terminal.redraw_on_show then
+      local buf = term.buf
+      vim.defer_fn(function()
+        if vim.api.nvim_buf_is_valid(buf) and vim.bo[buf].channel > 0 then
+          pcall(vim.api.nvim_chan_send, vim.bo[buf].channel, "\12")
+        end
+      end, M.timing.redraw)
     end
   end
   return term, created
@@ -132,10 +225,14 @@ function M.send_selection()
     return
   end
 
+  local buf = vim.api.nvim_get_current_buf()
   local ref = M.reference(file, from, to) .. " "
   local term, created = M.toggle()
   if not term then
     return
+  end
+  if config.options.terminal.highlight_selection then
+    highlight_selection(buf, from, to, term)
   end
   local function send()
     vim.api.nvim_chan_send(vim.bo[term.buf].channel, ref)

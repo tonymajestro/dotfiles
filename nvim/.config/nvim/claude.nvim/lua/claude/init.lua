@@ -1,4 +1,4 @@
--- claude.nvim: Claude Code in Neovim. Requires snacks.nvim (terminal and input).
+-- claude.nvim: Claude Code in Neovim. Requires snacks.nvim (its terminal).
 --
 --   require("claude").setup(opts)   -- options: see lua/claude/config.lua
 --
@@ -13,12 +13,8 @@ local did_setup = false
 function M.setup(opts)
   config.setup(opts)
   did_setup = true
-  local edit = require("claude.edit")
-  edit.define_highlight()
-  vim.api.nvim_create_autocmd("ColorScheme", {
-    group = vim.api.nvim_create_augroup("claude_highlights", { clear = true }),
-    callback = edit.define_highlight,
-  })
+  -- default = true: a colorscheme or the user's config can set its own
+  vim.api.nvim_set_hl(0, "ClaudeSelection", { link = "DiffAdd", default = true })
 end
 
 -- calling a function before setup() uses the defaults
@@ -38,12 +34,6 @@ end
 function M.send_selection()
   ensure_setup()
   return require("claude.terminal").send_selection()
-end
-
---- ask Claude to change the current line or the selection, without leaving the file
-function M.edit()
-  ensure_setup()
-  return require("claude.edit").edit()
 end
 
 --- whether a buffer is the Claude Code terminal

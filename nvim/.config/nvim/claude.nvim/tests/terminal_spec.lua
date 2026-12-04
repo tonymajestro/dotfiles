@@ -15,6 +15,27 @@ local function open()
   return term
 end
 
+-- lines highlighted by send_selection
+local function highlighted(buf)
+  return vim.tbl_map(function(m)
+    return m[2] + 1
+  end, vim.api.nvim_buf_get_extmarks(buf, vim.api.nvim_create_namespace("claude_selection"), 0, -1, {}))
+end
+
+-- run fn(dir) with Claude Code's session files read from dir
+local function with_sessions(fn)
+  local session = require("claude.session")
+  local dir = vim.fn.tempname()
+  vim.fn.mkdir(dir, "p")
+  local old = session.dir
+  session.dir = dir .. "/"
+  local ok, err = pcall(fn, dir)
+  session.dir = old
+  if not ok then
+    error(err, 0)
+  end
+end
+
 -- press key in terminal mode
 local function press_in_terminal(key)
   vim.cmd("startinsert")
@@ -59,7 +80,7 @@ return {
   end },
 
   { "bottom: opens a split of the configured height", function()
-    setup({ position = "bottom", height = 0.3 })
+    setup({ position = "bottom", height = 0.3 }) -- not the default 0.4, so the option is what's tested
     T.open_file()
     open()
     T.eq(#T.windows(), 2, "windows")
@@ -113,6 +134,104 @@ return {
     open()
     press_in_terminal("<Esc>")
     T.eq(vim.bo.buftype, "terminal", "still in the terminal after one <Esc>")
+  end },
+
+  { "redraw_on_show sends <C-l> when the terminal is shown again, not when it starts", function()
+    for _, enabled in ipairs({ true, false }) do
+      setup({ position = "bottom", redraw_on_show = enabled })
+      T.open_file()
+      local sent = {}
+      local chan_send = vim.api.nvim_chan_send
+      vim.api.nvim_chan_send = function(chan, data)
+        sent[#sent + 1] = data
+        return chan_send(chan, data)
+      end
+      local ok, err = pcall(function()
+        open()
+        vim.wait(100)
+        T.eq(#sent, 0, "nothing sent on start (redraw_on_show = " .. tostring(enabled) .. ")")
+        claude.toggle()
+        open()
+        vim.wait(100)
+        T.eq(sent, enabled and { "\12" } or {}, "sent on show (redraw_on_show = " .. tostring(enabled) .. ")")
+      end)
+      vim.api.nvim_chan_send = chan_send
+      if not ok then
+        error(err, 0)
+      end
+      vim.cmd("silent! only!")
+      for _, t in ipairs(Snacks.terminal.list()) do
+        pcall(vim.api.nvim_buf_delete, t.buf, { force = true })
+      end
+    end
+  end },
+
+  { "send_selection highlights the selected lines until the terminal is toggled", function()
+    setup({ position = "bottom" })
+    T.open_file()
+    local buf = vim.api.nvim_get_current_buf()
+    vim.api.nvim_win_set_cursor(0, { 2, 0 })
+    T.keys("Vj")
+    claude.send_selection()
+    T.eq(highlighted(buf), { 2, 3 }, "highlighted lines")
+    T.eq(vim.fn.hlexists("ClaudeSelection"), 1, "ClaudeSelection defined")
+    claude.toggle()
+    T.eq(highlighted(buf), {}, "cleared by the toggle")
+  end },
+
+  { "send_selection's highlight clears once Claude has answered the next prompt", function()
+    with_sessions(function(dir)
+      setup({ position = "bottom" })
+      T.open_file()
+      local buf = vim.api.nvim_get_current_buf()
+      open()
+      local term = Snacks.terminal.get(terminal.cmd(), { create = false })
+      local pid = vim.b[term.buf].terminal_job_pid
+      local function status(s)
+        vim.fn.writefile({ vim.json.encode({ status = s }) }, dir .. "/" .. pid .. ".json")
+        vim.wait(100)
+      end
+      -- a task still running when the selection is sent: its end doesn't clear the highlight
+      status("busy")
+      claude.toggle()
+      vim.api.nvim_win_set_cursor(0, { 5, 0 })
+      T.keys("V")
+      claude.send_selection()
+      T.eq(highlighted(buf), { 5 }, "highlighted")
+      status("idle")
+      T.eq(highlighted(buf), { 5 }, "still highlighted when the earlier task ends")
+      status("busy") -- the prompt about the selection
+      T.eq(highlighted(buf), { 5 }, "still highlighted while Claude works")
+      status("idle")
+      T.eq(highlighted(buf), {}, "cleared once Claude has answered")
+    end)
+  end },
+
+  { "highlight_selection = false leaves the selection unhighlighted", function()
+    setup({ position = "bottom", highlight_selection = false })
+    T.open_file()
+    local buf = vim.api.nvim_get_current_buf()
+    T.keys("V")
+    claude.send_selection()
+    T.eq(highlighted(buf), {}, "highlighted lines")
+  end },
+
+  { "reload: files changed on disk update in their buffers while the terminal runs", function()
+    for _, enabled in ipairs({ true, false }) do
+      setup({ position = "bottom", reload = enabled })
+      local path = T.open_file(3)
+      local buf = vim.api.nvim_get_current_buf()
+      open()
+      vim.fn.writefile({ "changed by Claude", "line 2", "line 3", "line 4" }, path)
+      vim.wait(200)
+      T.eq(vim.api.nvim_buf_get_lines(buf, 0, 1, false)[1], enabled and "changed by Claude" or "line 1",
+        "first line (reload = " .. tostring(enabled) .. ")")
+      vim.cmd("silent! only!")
+      for _, t in ipairs(Snacks.terminal.list()) do
+        pcall(vim.api.nvim_buf_delete, t.buf, { force = true })
+      end
+      vim.wait(100) -- the reload timer stops once the terminal is gone
+    end
   end },
 
   { "a custom toggle gets the command", function()
