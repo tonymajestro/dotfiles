@@ -119,10 +119,11 @@ return {
     {
       "<leader>gh",
       function()
-        -- the changes made by the current commit (HEAD~1 -> HEAD), one entry per hunk like <leader>gd.
-        -- staged = false keeps snacks from adding a second "git diff --cached" pass; staging and
-        -- restoring are turned off because these hunks are already committed
-        -- the commit's header (hash, author, date, message), shown above each hunk like <leader>gl does
+        -- the files changed by the current commit (HEAD~1 -> HEAD), one entry per file whose preview is
+        -- that file's whole diff (group = true merges snacks' per-hunk items); <Enter> opens the file at
+        -- its first changed line. staged = false keeps snacks from adding a second "git diff --cached"
+        -- pass; staging and restoring are turned off because these changes are already committed
+        -- the commit's header (hash, author, date, message), shown above each file's diff like <leader>gl does
         local root = git_root()
         local header = vim.fn.system({
           "git", "-C", root, "--no-pager", "show", "--no-patch", "--no-color", "--no-show-signature", "--format=medium", "HEAD",
@@ -138,6 +139,7 @@ return {
           title = "Git Diff (current commit)",
           cwd = root,
           cmd_args = { base, "HEAD" },
+          group = true,
           staged = false,
           win = { input = { keys = { ["<Tab>"] = false, ["<c-r>"] = false } } },
           -- snacks' diff renderer draws a "commit <hash>" block before the diff as a commit header
