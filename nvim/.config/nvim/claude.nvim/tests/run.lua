@@ -126,7 +126,7 @@ local function reset()
   vim.wait(50) -- let callbacks snacks scheduled for the deleted terminals run now, not mid-test
   require("claude").setup({ terminal = { cmd = "cat", continue = false } })
   -- the test programs start at once and don't take enter as part of a paste: no need to wait as for Claude
-  require("claude.terminal").timing = { idle = 100, enter = 20 }
+  require("claude.terminal").timing = { idle = 100 }
 end
 
 -- the watchdog: a thread that kills this process when a test runs past the limit. a thread rather

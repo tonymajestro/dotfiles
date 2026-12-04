@@ -10,8 +10,7 @@ return {
       -- own scrollback, so the terminal buffer would hold just the current screen and <C-u>, search and
       -- yank couldn't reach earlier output
       args = { "--settings", '{"tui":"default"}' },
-      -- auto mode: <leader>co edits go through while the terminal is hidden; a request needing more
-      -- permission fails with an error instead of waiting on a prompt nobody sees
+      -- auto mode: Claude decides which actions are safe enough to run without asking
       permission_mode = "auto",
       -- open in the current window like the shell terminal, switching between them (config/terminal.lua).
       -- this overrides the plugin's position option; without it, position = "current" is the closest
@@ -20,16 +19,15 @@ return {
       end,
     },
     edit = {
-      -- <leader>co goes through the <leader>cc session (its conversation's context), which has a haiku
-      -- subagent make the change
-      mode = "session",
+      -- the input box (<leader>co, <leader>cc on a selection) runs a short-lived haiku process: a few
+      -- seconds per edit, without the conversation's context
       input = { position = "bottom" }, -- the <leader>co input opens across the bottom of the screen
     },
   },
   keys = {
     -- <C-/> closes the Claude terminal again (plugins/snacks.lua); <Esc> goes to Claude
     { "<leader>cc", function() require("claude").toggle() end,         desc = "Open Claude Code",                    mode = "n" },
-    { "<leader>cc", function() require("claude").send_selection() end, desc = "Ask Claude Code about selection",     mode = "x" },
+    { "<leader>cc", function() require("claude").edit() end,           desc = "Ask Claude to change selection",      mode = "x" },
     { "<leader>co", function() require("claude").edit() end,           desc = "Ask Claude to change line/selection", mode = { "n", "x" } },
   },
 }
