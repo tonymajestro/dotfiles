@@ -140,7 +140,8 @@ request needs it. Reply with one short line saying what you changed.]]
 -- when Claude is done
 function M.edit()
   local from, to = vim.fn.line("."), vim.fn.line(".")
-  if vim.fn.mode():match("^[vV\22]") then
+  local visual = vim.fn.mode():match("^[vV\22]") ~= nil
+  if visual then
     -- the start of the selection: whichever end comes first
     local v, cur = vim.fn.getpos("v"), vim.fn.getpos(".")
     local first = (v[2] < cur[2] or (v[2] == cur[2] and v[3] <= cur[3])) and v or cur
@@ -167,28 +168,123 @@ function M.edit()
   local textoff = vim.fn.getwininfo(vim.api.nvim_get_current_win())[1].textoff
   local col = -(vim.fn.wincol() - 1 - textoff) - 1
 
-  Snacks.input({ prompt = ("Claude: change %s:%s"):format(path, lines), win = { col = col } }, function(msg)
+  -- make room for the input: blank virtual lines above the cursor line, as many as the input is tall
+  -- (1 line + top and bottom border), so it doesn't cover the code. The view scrolls to match, so the
+  -- line being changed stays where it was on screen and the code above it moves up instead
+  local ns = vim.api.nvim_create_namespace("claude_edit_input")
+  local win = vim.api.nvim_get_current_win()
+  local lnum = vim.fn.line(".")
+  local view = vim.fn.winsaveview()
+  local row = vim.fn.winline() -- the cursor line's screen row in the window
+  -- scrolloff (a quarter of the window, see options.lua) would move the cursor while scrolling below
+  -- or on the next redraw; turn it off for this window while the input is open
+  local scrolloff = vim.api.nvim_get_option_value("scrolloff", { win = win, scope = "local" })
+  vim.wo[win].scrolloff = 0
+  local blank = {}
+  for i = 1, 3 do
+    blank[i] = { { "", "" } }
+  end
+  vim.api.nvim_buf_set_extmark(buf, ns, lnum - 1, 0, { virt_lines = blank, virt_lines_above = true })
+  -- above the first line the blank lines only show as "filler" (topfill)
+  if lnum == 1 then
+    vim.fn.winrestview({ topline = 1, topfill = 3 })
+  end
+  -- scroll until the cursor line is back on its row. Near the top of the window it can't stay put:
+  -- it ends up on row 4, the first row with room for the input above it
+  local target = math.max(row, 4)
+  for _ = 1, 10 do
+    local info = vim.fn.winsaveview()
+    if vim.fn.winline() <= target or (info.topline >= lnum and (info.topfill or 0) == 0) then
+      break
+    end
+    vim.cmd("normal! \5") -- <C-e>: scroll the view down one line
+  end
+  local function clear()
+    if vim.api.nvim_buf_is_valid(buf) then
+      vim.api.nvim_buf_clear_namespace(buf, ns, 0, -1)
+    end
+    -- put the view back the way it was before the blank lines went in
+    if vim.api.nvim_win_is_valid(win) and vim.api.nvim_win_get_buf(win) == buf then
+      vim.api.nvim_win_call(win, function()
+        vim.fn.winrestview({ topline = view.topline, topfill = view.topfill })
+      end)
+      vim.api.nvim_set_option_value("scrolloff", scrolloff, { win = win, scope = "local" })
+    end
+  end
+  -- mark the lines being changed (the selection, or the current line in normal mode) in their own
+  -- color (the input box's teal, tinted into the background) until the input is cancelled or Claude is done with them.
+  -- leaving visual mode drops the selection highlight, so this also keeps a selection visible
+  local unhighlight
+  do
+    -- the input box's border color (snacks links it to DiagnosticInfo: catppuccin's sky, a light teal)
+    local ok, bg = pcall(function()
+      local c = require("catppuccin.palettes").get_palette()
+      local fg = vim.api.nvim_get_hl(0, { name = "DiagnosticInfo", link = false }).fg
+      local teal = fg and ("#%06x"):format(fg) or c.sky
+      return require("catppuccin.utils.colors").blend(teal, c.base, 0.25)
+    end)
+    vim.api.nvim_set_hl(0, "ClaudeSelection", ok and { bg = bg } or { link = "DiffChange" })
+    local sel_ns = vim.api.nvim_create_namespace("claude_edit_selection")
+    local ids = {}
+    for l = from, to do
+      ids[#ids + 1] = vim.api.nvim_buf_set_extmark(buf, sel_ns, l - 1, 0, {
+        line_hl_group = "ClaudeSelection",
+        priority = 200, -- above cursorline and treesitter
+      })
+    end
+    unhighlight = function()
+      for _, id in ipairs(ids) do
+        pcall(vim.api.nvim_buf_del_extmark, buf, sel_ns, id)
+      end
+      ids = {}
+    end
+  end
+
+  vim.cmd.redraw() -- the input is placed relative to the cursor's screen row, which the blank lines moved
+
+  local submitted = false
+  -- start wide: from the beginning of the line toward the window's right edge, up to 100 columns
+  -- (the input style is 40; snacks still grows it as the text gets longer)
+  local width = math.max(math.min(100, vim.api.nvim_win_get_width(win) - textoff - 4), 40)
+  local input = Snacks.input({ prompt = "claude", win = { col = col, width = width } }, function(msg)
+    clear()
     if not msg or vim.trim(msg) == "" then
+      unhighlight()
       return
     end
+    submitted = true
     if vim.bo[buf].modified then
       vim.api.nvim_buf_call(buf, function()
         vim.cmd("silent update")
       end)
     end
-    vim.notify("Claude is working…", vim.log.levels.INFO, { title = "Claude" })
     local cmd = vim.list_extend(vim.deepcopy(EDIT_CMD), { EDIT_PROMPT:format(path, lines, msg) })
     vim.system(cmd, { cwd = cwd, text = true }, vim.schedule_wrap(function(res)
+      unhighlight() -- before the reload, which replaces the lines the highlight is on
       vim.cmd.checktime()
       local out = vim.trim(res.stdout or "")
-      if res.code == 0 then
-        vim.notify(out ~= "" and out or "Claude finished", vim.log.levels.INFO, { title = "Claude" })
-      else
+      -- no message on success: the highlight clearing and the file reloading show it's done
+      if res.code ~= 0 then
         local err = vim.trim(res.stderr or "")
         vim.notify("Claude failed: " .. (err ~= "" and err or out), vim.log.levels.WARN, { title = "Claude" })
       end
     end))
   end)
+  -- also clean up if the input closes some other way (without calling back)
+  if input and input.win then
+    vim.api.nvim_create_autocmd("WinClosed", {
+      pattern = tostring(input.win),
+      once = true,
+      callback = function()
+        clear()
+        vim.schedule(function()
+          if not submitted then
+            unhighlight()
+          end
+        end)
+      end,
+    })
+  end
 end
 
 return M
