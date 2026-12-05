@@ -147,9 +147,7 @@ return {
     terminal = {
       enabled = true,
       win = {
-        -- a split across the bottom, 40% of the editor's height, like the Claude Code terminal
-        position = "bottom",
-        height = 0.4,
+        position = "current", -- replace the buffer in the current window (see config/terminal.lua)
         wo = {
           signcolumn = "no", -- no left gutter
 
@@ -213,17 +211,16 @@ return {
         if require("claude").is_terminal(0) then
           return require("claude").close()
         end
-        local buf = vim.api.nvim_get_current_buf()
-        for _, term in ipairs(Snacks.terminal.list()) do
-          if term.buf == buf then
-            return term:hide()
-          end
+        -- the shell: go back to the buffer it replaced (hiding it would close the window)
+        local term = Snacks.terminal.get(nil, { create = false })
+        if term and term.buf == vim.api.nvim_get_current_buf() then
+          require("config.terminal").toggle()
         end
       end,
       desc = "Close Terminal",
       mode = { "n", "t" },
     },
-    { "<leader>t",  function() Snacks.terminal.toggle() end,            desc = "Toggle Terminal" },
+    { "<leader>t",  function() require("config.terminal").toggle() end, desc = "Toggle Terminal (current window)" },
     { "gd",         function() Snacks.picker.lsp_definitions() end,     desc = "Goto Definition" },
     { "gD",         function() Snacks.picker.lsp_declarations() end,    desc = "Goto Declaration" },
     { "gI",         function() Snacks.picker.lsp_implementations() end, desc = "Goto Implementation" },
