@@ -21,8 +21,10 @@ return {
   -- <leader>cc: Claude Code in place of the current buffer, like a new window; <leader>co: in the bottom
   -- split. Same session either way: the other key moves it. On a selection: open Claude with a reference to
   -- the lines (@file#L10-20), highlighted green until Claude has answered the next prompt or the terminal
-  -- is toggled
+  -- is toggled. <leader>' does the same as <leader>cc
   keys = {
+    { "<leader>'", function() require("claude").toggle({ position = "current" }) end, desc = "Open Claude Code (window)", mode = "n" },
+    { "<leader>'", function() require("claude").send_selection({ position = "current" }) end, desc = "Ask Claude Code about selection (window)", mode = "x" },
     { "<leader>cc", function() require("claude").toggle({ position = "current" }) end, desc = "Open Claude Code (window)", mode = "n" },
     { "<leader>cc", function() require("claude").send_selection({ position = "current" }) end, desc = "Ask Claude Code about selection (window)", mode = "x" },
     { "<leader>co", function() require("claude").toggle({ position = "bottom" }) end, desc = "Open Claude Code (bottom split)", mode = "n" },
