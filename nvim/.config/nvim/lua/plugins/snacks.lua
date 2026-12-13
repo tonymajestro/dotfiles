@@ -13,6 +13,22 @@ local function preview_scroll(picker, up)
   end)
 end
 
+-- closes the terminal you're in (<C-/> or <C-;>): the Claude Code terminal (through claude.nvim) or the
+-- shell. outside a terminal it does nothing; <leader>t opens the shell, <leader>cc or <leader>co Claude Code
+local function close_terminal()
+  if vim.bo.buftype ~= "terminal" then
+    return
+  end
+  if require("claude").is_terminal(0) then
+    return require("claude").close()
+  end
+  -- the shell: go back to the buffer it replaced (hiding it would close the window)
+  local term = Snacks.terminal.get(nil, { create = false })
+  if term and term.buf == vim.api.nvim_get_current_buf() then
+    require("config.terminal").toggle()
+  end
+end
+
 return {
   "folke/snacks.nvim",
   dependencies = "nvim-tree/nvim-web-devicons",
@@ -200,26 +216,8 @@ return {
     { "<leader>sk", function() Snacks.picker.keymaps() end,             desc = "Keymaps" },
     { "<leader>sr", function() require("snacks.picker").resume() end,   desc = "Resume snacks picker" },
     { "<leader>.",  function() Snacks.scratch() end,                    desc = "Toggle Scratch Buffer" },
-    {
-      "<C-/>",
-      function()
-        -- only closes: the Claude Code terminal (through claude.nvim) or the snacks terminal you're in.
-        -- outside a terminal it does nothing; <leader>t opens the shell, <leader>cc or <leader>co Claude Code
-        if vim.bo.buftype ~= "terminal" then
-          return
-        end
-        if require("claude").is_terminal(0) then
-          return require("claude").close()
-        end
-        -- the shell: go back to the buffer it replaced (hiding it would close the window)
-        local term = Snacks.terminal.get(nil, { create = false })
-        if term and term.buf == vim.api.nvim_get_current_buf() then
-          require("config.terminal").toggle()
-        end
-      end,
-      desc = "Close Terminal",
-      mode = { "n", "t" },
-    },
+    { "<C-/>",      close_terminal,                                     desc = "Close Terminal",          mode = { "n", "t" } },
+    { "<C-;>",      close_terminal,                                     desc = "Close Terminal",          mode = { "n", "t" } },
     { "<leader>t",  function() require("config.terminal").toggle() end, desc = "Toggle Terminal (current window)" },
     { "gd",         function() Snacks.picker.lsp_definitions() end,     desc = "Goto Definition" },
     { "gD",         function() Snacks.picker.lsp_declarations() end,    desc = "Goto Declaration" },

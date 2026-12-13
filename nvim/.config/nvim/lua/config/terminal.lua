@@ -1,5 +1,6 @@
--- The shell terminal (<leader>t) opens in the current window and replaces the buffer there. <leader>t or
--- <C-/> in the terminal goes back to the buffer it replaced, with the cursor and scroll position restored.
+-- The shell terminal (<leader>t) opens in the current window and replaces the buffer there. <leader>t,
+-- <C-/> or <C-;> in the terminal goes back to the buffer it replaced, with the cursor and scroll position
+-- restored.
 
 local M = {}
 
