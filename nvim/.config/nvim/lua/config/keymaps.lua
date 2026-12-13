@@ -85,3 +85,25 @@ vim.keymap.set("n", "<leader>r", function()
   end
   vim.cmd("restart +qall!")
 end, { desc = "Restart Neovim" })
+
+-- <C-o> / <C-i> skip jumplist entries in terminal buffers (the shell, Claude Code), going straight to the
+-- nearest file location back / forward. When there are only terminals that way they do nothing
+local function jump_skipping_terminals(forward)
+  local jumps, pos = unpack(vim.fn.getjumplist())
+  -- pos is the current entry's 0-based index: jumps[pos] (1-based) is the one <C-o> goes to first,
+  -- jumps[pos + 2] the one <C-i> goes to first
+  local first, last, step = pos, 1, -1
+  if forward then
+    first, last, step = pos + 2, #jumps, 1
+  end
+  for i = first, last, step do
+    local buf = jumps[i].bufnr
+    if vim.api.nvim_buf_is_valid(buf) and vim.bo[buf].buftype ~= "terminal" then
+      local count = math.abs(i - first) + 1
+      return vim.cmd("normal! " .. count .. vim.keycode(forward and "<C-i>" or "<C-o>"))
+    end
+  end
+end
+vim.keymap.set("n", "<C-o>", function() jump_skipping_terminals(false) end, { desc = "Jump back (skipping terminals)" })
+-- also <Tab>: most terminals send the same key for both
+vim.keymap.set("n", "<C-i>", function() jump_skipping_terminals(true) end, { desc = "Jump forward (skipping terminals)" })
