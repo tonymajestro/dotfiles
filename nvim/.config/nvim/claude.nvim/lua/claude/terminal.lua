@@ -35,6 +35,21 @@ local function shown_at(term)
   end
 end
 
+-- detach the snacks terminals shown in win, the way Snacks.win:hide() does without closing the window:
+-- otherwise snacks sees another buffer opening in "its" window, closes the window and reopens that buffer
+-- in a new one
+local function detach(win)
+  for _, t in ipairs(Snacks.terminal.list()) do
+    if t.win == win then
+      if t.augroup then
+        pcall(vim.api.nvim_del_augroup_by_id, t.augroup)
+        t.augroup = nil
+      end
+      t.win, t.closed = nil, true
+    end
+  end
+end
+
 -- hide a shown terminal. A bottom split closes. A terminal filling a window can't be closed that way
 -- (there may be no other window to fall back to), so that window switches back to the buffer the
 -- terminal replaced. Detach first, the way Snacks.win:hide() does without closing the window: otherwise
@@ -45,16 +60,14 @@ local function hide(term)
     return
   end
   local win = term.win
-  if term.augroup then
-    pcall(vim.api.nvim_del_augroup_by_id, term.augroup)
-    term.augroup = nil
-  end
-  term.win, term.closed = nil, true
+  detach(win)
   vim.api.nvim_win_call(win, function()
     local ret = vim.w.claude_return
     if ret and vim.api.nvim_buf_is_valid(ret.buf) then
       vim.cmd.buffer(ret.buf)
-      vim.fn.winrestview(ret.view)
+      if ret.view then
+        vim.fn.winrestview(ret.view)
+      end
     else
       local alt = vim.fn.bufnr("#")
       vim.cmd(alt > 0 and vim.fn.buflisted(alt) == 1 and ("buffer " .. alt) or "bprevious")
@@ -76,7 +89,19 @@ local function show_or_hide(cmd, position)
   end
   if position == "current" then
     -- after hiding: hiding a bottom split may have moved the cursor to another window
-    vim.w.claude_return = { buf = vim.api.nvim_get_current_buf(), view = vim.fn.winsaveview() }
+    local cur = vim.api.nvim_get_current_buf()
+    if vim.bo[cur].buftype == "terminal" then
+      -- another terminal fills this window (e.g. a shell): take its place rather than letting snacks move
+      -- Claude to a new window, and on close go back to the buffer that terminal replaced (the window's
+      -- alternate buffer), not to the terminal
+      detach(vim.api.nvim_get_current_win())
+      local alt = vim.fn.bufnr("#")
+      vim.w.claude_return = alt > 0 and vim.api.nvim_buf_is_valid(alt) and vim.bo[alt].buftype ~= "terminal"
+          and { buf = alt }
+        or nil
+    else
+      vim.w.claude_return = { buf = cur, view = vim.fn.winsaveview() }
+    end
   end
   if term and term:buf_valid() then
     -- snacks opens the window from these options each time it's shown

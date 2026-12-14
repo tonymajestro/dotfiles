@@ -175,6 +175,23 @@ return {
     T.eq(vim.api.nvim_buf_get_name(0), path, "still on the file")
   end },
 
+  { "current: takes the place of another terminal filling the window, and closes back to its file", function()
+    setup({ position = "current" })
+    local path = T.open_file()
+    local win = vim.api.nvim_get_current_win()
+    -- another snacks terminal (a shell, say) in place of the file
+    local other = Snacks.terminal.open("cat -", { win = { position = "current" } }) -- not Claude's "cat"
+    T.wait(function() return vim.bo.buftype == "terminal" end, 3000, "the other terminal to be current")
+    local term = open()
+    T.eq(#T.windows(), 1, "windows")
+    T.eq(vim.api.nvim_get_current_win(), win, "same window")
+    T.eq(vim.api.nvim_get_current_buf(), term.buf, "Claude's terminal in it")
+    T.ok(vim.api.nvim_buf_is_valid(other.buf), "the other terminal still runs")
+    claude.close()
+    T.eq(#T.windows(), 1, "windows after close")
+    T.eq(vim.api.nvim_buf_get_name(0), path, "back on the file, not the other terminal")
+  end },
+
   { "close_keys close a terminal opened at the other position", function()
     setup({ position = "bottom", close_keys = { "<Esc>" } })
     local path = T.open_file()
