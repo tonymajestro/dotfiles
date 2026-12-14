@@ -6,7 +6,7 @@ set -euo pipefail
 # run from the repository, wherever the script is called from
 cd "$(dirname "$0")"
 
-PACKAGES=(fish ghostty nvim starship)
+PACKAGES=(fish ghostty nvim rex starship)
 GHOSTTY_DEV_CONFIG="ghostty/.config/ghostty/config.dev"
 
 case "$(uname)" in

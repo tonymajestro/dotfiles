@@ -1,0 +1,20 @@
+-- Migrated from Ghostty (~/.config/ghostty/config)
+
+-- ctrl+space is a sequence prefix; pressing it twice still sends it to the terminal
+rex.bind("ctrl+space>ctrl+space", "pane.send_key", { key = "ctrl+space" })
+
+rex.bind("ctrl+space>n", "client.tab.new")
+rex.bind("ctrl+space>m", "pane.zoom")
+rex.bind("ctrl+l", "client.tab.next")
+rex.bind("ctrl+h", "client.tab.previous")
+rex.bind("ctrl+space>l", "pane.split", { direction = "right" })
+rex.bind("ctrl+space>h", "pane.split", { direction = "left" })
+rex.bind("ctrl+space>j", "pane.split", { direction = "down" })
+rex.bind("ctrl+space>k", "pane.split", { direction = "up" })
+rex.bind("alt+l", "pane.focus", { direction = "right" })
+rex.bind("alt+h", "pane.focus", { direction = "left" })
+rex.bind("ctrl+shift+l", "pane.focus", { direction = "right" })
+rex.bind("ctrl+shift+h", "pane.focus", { direction = "left" })
+rex.bind("ctrl+shift+j", "pane.focus", { direction = "down" })
+rex.bind("ctrl+shift+k", "pane.focus", { direction = "up" })
+rex.bind("ctrl+space>d", "client.tab.close")
