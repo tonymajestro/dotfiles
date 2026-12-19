@@ -2,8 +2,8 @@
 #
 #   enter   attach to a background session (interactive ones live in another terminal)
 #   ctrl-o  cd into the session's directory
-#   ctrl-x  stop a background session
-#   alt-x   remove a background session from the list (`claude rm`)
+#   ctrl-x  remove a background session from the list, stopping it if running (`claude rm`)
+#   alt-x   stop a background session but keep it in the list
 #   alt-a   toggle showing stopped/completed sessions
 #   ctrl-r  reload
 #   ctrl-/  toggle preview
@@ -110,13 +110,13 @@ function agents --description 'fzf picker for Claude Code sessions (claude agent
                 --delimiter=\t --with-nth=8 \
                 --with-shell='fish --no-config -c' \
                 --prompt='agents❯ ' \
-                --header='enter attach · ctrl-o cd · ctrl-x stop · alt-x rm · alt-a all · ctrl-r reload' \
+                --header='enter attach · ctrl-o cd · ctrl-x rm · alt-x stop · alt-a all · ctrl-r reload' \
                 --preview="$self __preview {1} {2} {3} {4} {5} {6} {7}" \
                 --preview-window='right,55%,wrap,follow' \
                 --expect=ctrl-o \
                 --bind="enter:transform:$self __enter {3} {5}" \
-                --bind="ctrl-x:transform-footer($self __stop {1} {3})+reload($self __list)" \
-                --bind="alt-x:transform-footer($self __rm {1} {3})+reload($self __list)" \
+                --bind="ctrl-x:transform-footer($self __rm {1} {3})+reload($self __list)" \
+                --bind="alt-x:transform-footer($self __stop {1} {3})+reload($self __list)" \
                 --bind="ctrl-r:change-footer()+reload($self __list)" \
                 --bind="alt-a:transform:$self __toggle" \
                 --bind='ctrl-/:toggle-preview')
