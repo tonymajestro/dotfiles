@@ -14,9 +14,9 @@
 function agents --description 'fzf picker for Claude Code sessions (claude agents)'
     switch "$argv[1]"
         case __list
-            # --all / --active, or follow the prompt when reloading from inside fzf
+            # --all / --active, or follow the toggle (ghost text) when reloading from inside fzf
             set -l mode $argv[2]
-            if test -z "$mode"; and string match -q 'all*' -- "$FZF_PROMPT"
+            if test -z "$mode"; and test -n "$FZF_GHOST"
                 set mode --all
             end
             set -l flags
@@ -47,10 +47,10 @@ function agents --description 'fzf picker for Claude Code sessions (claude agent
                   ] | map(tostring | gsub("\t"; " ")) | join("\t")'
 
         case __toggle
-            if string match -q 'all*' -- "$FZF_PROMPT"
-                echo 'change-prompt(agents❯ )+reload(source $__agents_fn; agents __list --active)'
+            if test -n "$FZF_GHOST"
+                echo 'change-ghost()+reload(source $__agents_fn; agents __list --active)'
             else
-                echo 'change-prompt(all agents❯ )+reload(source $__agents_fn; agents __list --all)'
+                echo 'change-ghost(including stopped sessions)+reload(source $__agents_fn; agents __list --all)'
             end
 
         case __preview
@@ -113,7 +113,7 @@ function agents --description 'fzf picker for Claude Code sessions (claude agent
             set -l out (agents __list | fzf --ansi --reverse --height=80% \
                 --delimiter=\t --with-nth=8.. --nth=2 --tabstop=1 \
                 --with-shell='fish --no-config -c' \
-                --prompt='agents❯ ' \
+                --prompt='' \
                 --header='enter attach · ctrl-o cd · ctrl-x rm · alt-x stop · alt-a all · ctrl-r reload' \
                 --preview="$self __preview {1} {2} {3} {4} {5} {6} {7}" \
                 --preview-window='right,55%,wrap,follow' \
