@@ -28,13 +28,22 @@ function agents --description 'fzf picker for Claude Code sessions (claude agent
                       elif $s < 86400 then "\($s / 3600 | floor)h" else "\($s / 86400 | floor)d" end;
                 def tilde: if startswith($home) then "~" + .[($home | length):] else . end;
                 def esc($c): "\u001b[\($c)m";
-                sort_by(-.startedAt)[]
+                def title: if (.name // "") == "" then .sessionId[0:8] else .name end;
+                sort_by(-.startedAt)
+                # Size the name column to the longest name so search sees the whole name.
+                | ((map(title | length) | max) // 8 | if . > 60 then 60 else . end) as $w
+                | .[]
                 | (.status // "stopped") as $st
                 | ({busy: "33", idle: "32", stopped: "90"}[$st] // "35") as $c
                 | (if .kind == "interactive" then "interactive" else "bg·\(.state // "?")" end) as $k
-                | [ .id // .sessionId, .sessionId, .kind, .cwd, (.pid // ""), .startedAt,
-                    (.name // ""),
-                    "\(esc($c))● \($st | pad(8))\(esc(0)) \(.name // .sessionId[0:8] | pad(36)) \(esc(2))\($k | pad(12)) \(.startedAt | ago | pad(4))\(esc(0)) \(esc(34))\(.cwd | tilde)\(esc(0))"
+                # 1-7 are data for the bindings; 8-11 are the visible columns (9 = name, searched).
+                # Start time is formatted here because `date` from an epoch differs between macOS and GNU.
+                | [ .id // .sessionId, .sessionId, .kind, .cwd, (.pid // ""),
+                    (.startedAt / 1000 | floor | strflocaltime("%a %b %d %H:%M")), (.name // ""),
+                    "\(esc($c))● \($st | pad(8))\(esc(0))",
+                    (title | pad($w)),
+                    "\(esc(2))\($k | pad(12)) \(.startedAt | ago | pad(4))\(esc(0))",
+                    "\(esc(34))\(.cwd | tilde)\(esc(0))"
                   ] | map(tostring | gsub("\t"; " ")) | join("\t")'
 
         case __toggle
@@ -45,11 +54,10 @@ function agents --description 'fzf picker for Claude Code sessions (claude agent
             end
 
         case __preview
-            # id sessionId kind cwd pid startedAt name
-            set -l id $argv[2]
+            # id sessionId kind cwd pid started name
             set -l sid $argv[3]
             set -l kind $argv[4]
-            set -l meta "$kind · started "(date -r (math "floor($argv[7] / 1000)") '+%a %b %d %H:%M')
+            set -l meta "$kind · started $argv[7]"
             test -n "$argv[6]"; and set meta "$meta · pid $argv[6]"
             set_color --bold
             echo $argv[8]
@@ -61,22 +69,18 @@ function agents --description 'fzf picker for Claude Code sessions (claude agent
             set_color normal
             echo
 
-            # Running background sessions have live terminal output.
-            if test "$kind" != interactive; and test -n "$argv[6]"
-                claude logs $id 2>/dev/null; and return
-            end
-
-            # Otherwise show the tail of the conversation transcript.
+            # Tail of the conversation transcript. (`claude logs` is a raw terminal
+            # redraw stream full of cursor movement, which fzf can't render.)
             set -l transcript ~/.claude/projects/*/$sid.jsonl
             if test -z "$transcript[1]"
                 echo "(no transcript found)"
                 return
             end
             tail -n 3000 $transcript[1] | jq -r '
-                select((.type == "user" or .type == "assistant") and (.isMeta | not))
+                select((.type == "user" or .type == "assistant") and (.isMeta | not) and (.isCompactSummary | not))
                 | .type as $t
                 | (.message.content | if type == "string" then . else map(select(.type == "text") | .text) | join("\n") end) as $txt
-                | select($txt != "" and ($txt | startswith("<") | not))
+                | select($txt != "" and ($txt | startswith("<") or startswith("[Request interrupted") | not))
                 | (if $t == "user" then "\u001b[1;36m❯ you\u001b[0m" else "\u001b[1;35m● claude\u001b[0m" end) + "\n" + $txt + "\n"' 2>/dev/null
 
         case __enter
@@ -107,7 +111,7 @@ function agents --description 'fzf picker for Claude Code sessions (claude agent
             set -l self 'source $__agents_fn; agents'
 
             set -l out (agents __list | fzf --ansi --reverse --height=80% \
-                --delimiter=\t --with-nth=8 \
+                --delimiter=\t --with-nth=8.. --nth=2 --tabstop=1 \
                 --with-shell='fish --no-config -c' \
                 --prompt='agents❯ ' \
                 --header='enter attach · ctrl-o cd · ctrl-x rm · alt-x stop · alt-a all · ctrl-r reload' \
