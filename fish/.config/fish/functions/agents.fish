@@ -113,7 +113,6 @@ function agents --description 'fzf picker for Claude Code sessions (claude agent
             set -l out (agents __list | fzf --ansi --reverse --height=80% \
                 --delimiter=\t --with-nth=8.. --nth=2 --tabstop=1 \
                 --with-shell='fish --no-config -c' \
-                --prompt='' \
                 --header='enter attach · ctrl-o cd · ctrl-x rm · alt-x stop · alt-a all · ctrl-r reload' \
                 --preview="$self __preview {1} {2} {3} {4} {5} {6} {7}" \
                 --preview-window='right,55%,wrap,follow' \
